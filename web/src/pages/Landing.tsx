@@ -4,6 +4,7 @@ import { formatEther } from "viem";
 import { runs, stats } from "../lib/stats";
 import { useHeads } from "../lib/markets";
 import { DEP, pub, txUrl } from "../lib/chain";
+import { autopilotDeployed, useAutopilot } from "../lib/autopilot";
 import "./landing.css";
 
 const REPO = "https://github.com/codeswithroh/lastcall";
@@ -614,8 +615,10 @@ export default function Landing() {
         </div>
       </section>
 
+      {autopilotDeployed && <AutopilotSection />}
+
       <section className="lx-sec" id="proof">
-        <SectionHead n="03" label="Proof" />
+        <SectionHead n="04" label="Proof" />
         <h2 className="lx-h2">
           {stats.n} live rounds on testnet. <span className="dim">Each circle is one. Click it for the transaction.</span>
         </h2>
@@ -641,7 +644,7 @@ export default function Landing() {
       </section>
 
       <section className="lx-sec">
-        <SectionHead n="04" label="Why Omni" />
+        <SectionHead n="05" label="Why Omni" />
         <h2 className="lx-h2">
           The delay has to outlast the close. <span className="dim">One-second blocks are what make 5 s enough.</span>
         </h2>
@@ -691,5 +694,39 @@ export default function Landing() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function AutopilotSection() {
+  const { ap } = useAutopilot();
+  return (
+    <section className="lx-sec" id="autopilot">
+      <SectionHead n="03" label="Autopilot" />
+      <h2 className="lx-h2">
+        Rounds open and close themselves. No server.{" "}
+        <span className="dim">When a round closes, Lasna takes the next Chainlink ETH/USD print on Base and opens a new 2-hour round on Unichain.</span>
+      </h2>
+      <div className="lx-auto">
+        <div>
+          <b>{ap ? ap.rounds.length : "…"}</b>
+          <span>rounds opened by Lasna</span>
+        </div>
+        <div>
+          <b>{ap ? `${ap.openRounds}/${ap.maxOpen}` : "…"}</b>
+          <span>live right now</span>
+        </div>
+        <div>
+          <b>{ap ? ap.closed : "…"}</b>
+          <span>closed and replaced</span>
+        </div>
+        <div>
+          <b>{ap?.lastPrice ? `$${ap.lastPrice.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "…"}</b>
+          <span>last Chainlink print</span>
+        </div>
+        <Link to="/app/autopilot" className="lx-pill">
+          Watch the rounds <span className="pill-dot"><Arrow /></span>
+        </Link>
+      </div>
+    </section>
   );
 }

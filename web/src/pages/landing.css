@@ -1426,3 +1426,44 @@ body.lx-body {
     min-height: 340px;
   }
 }
+
+/* autopilot strip */
+.lx-auto {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.2fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.lx-auto > div {
+  display: grid;
+  gap: 6px;
+  align-content: end;
+  min-height: 120px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--k-card);
+  border: 1px solid var(--k-line);
+}
+.lx-auto b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: clamp(24px, 2.4vw, 34px);
+  letter-spacing: -0.04em;
+}
+.lx-auto span {
+  font-size: 13px;
+  color: var(--k-ink-3);
+}
+.lx-auto .lx-pill {
+  height: auto;
+  min-height: 64px;
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .lx-auto {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lx-auto .lx-pill {
+    grid-column: 1 / -1;
+  }
+}

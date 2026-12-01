@@ -8,6 +8,8 @@ writeFileSync(resolve(W, "abi/hub.json"), JSON.stringify(abi("LastcallHub.sol", 
 writeFileSync(resolve(W, "abi/resolver.json"), JSON.stringify(abi("LastcallResolver.sol", "LastcallResolver")));
 writeFileSync(resolve(W, "abi/feed.json"), JSON.stringify(abi("DemoFeed.sol", "DemoFeed")));
 writeFileSync(resolve(W, "abi/usd.json"), JSON.stringify(abi("TestUSD.sol", "TestUSD")));
+writeFileSync(resolve(W, "abi/autopilot.json"), JSON.stringify(abi("LastcallAutopilot.sol", "LastcallAutopilot")));
+writeFileSync(resolve(W, "abi/maker.json"), JSON.stringify(abi("AutopilotMaker.sol", "AutopilotMaker")));
 writeFileSync(resolve(W, "abi/ctf.json"), JSON.stringify(abi("ConditionalTokens.sol", "ConditionalTokens")));
 const dep = resolve(R, "contracts/deployments/testnet.json");
 writeFileSync(resolve(W, "data/deployments.json"), existsSync(dep) ? readFileSync(dep, "utf8") : "null");

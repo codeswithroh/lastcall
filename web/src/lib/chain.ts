@@ -15,6 +15,8 @@ import resolverAbi from "../abi/resolver.json";
 import feedAbi from "../abi/feed.json";
 import usdAbi from "../abi/usd.json";
 import ctfAbi from "../abi/ctf.json";
+import autopilotAbi from "../abi/autopilot.json";
+import makerAbi from "../abi/maker.json";
 import deployments from "../data/deployments.json";
 
 export const lasna = defineChain({
@@ -31,12 +33,14 @@ export const ABI = {
   feed: feedAbi as Abi,
   usd: usdAbi as Abi,
   ctf: ctfAbi as Abi,
+  autopilot: autopilotAbi as Abi,
+  maker: makerAbi as Abi,
 };
 
 type Deployments = {
-  lasna: { resolver: Address };
-  unichain: { hub: Address; ctf: Address; tusd: Address };
-  base: { demoFeed: Address };
+  lasna: { resolver: Address; autopilot?: Address };
+  unichain: { hub: Address; ctf: Address; tusd: Address; autopilotMaker?: Address };
+  base: { demoFeed: Address; chainlinkEthUsd?: Address; chainlinkEthUsdProxy?: Address };
 } | null;
 
 export const DEP = deployments as Deployments;

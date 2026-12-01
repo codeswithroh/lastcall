@@ -19,6 +19,9 @@ import {
 import { ABI, CHAINS, DEP, addrUrl, connectWallet, deployed, pub, txUrl, walletOn } from "../lib/chain";
 import { ANSWER_UPDATED, OPS, fetchMarket, resolutionTrail, useHeads, useMarkets, type Market, type ResolutionTrail } from "../lib/markets";
 import { failed, runs, stats } from "../lib/stats";
+import { autopilotDeployed, useAutopilot, useAutopilotIds } from "../lib/autopilot";
+import { RoundsTimeline, roundViews } from "../components/autopilot";
+import AutopilotPage from "./Autopilot";
 
 /* ================================================================== helpers */
 
@@ -54,9 +57,12 @@ function useFeedPrice(source?: Address, on = true) {
   useEffect(() => {
     if (!source || !on) return;
     let live = true;
+    // Chainlink aggregators reject contract callers (our reads go through Multicall3); use the proxy.
+    const proxied = DEP?.base.chainlinkEthUsdProxy && source.toLowerCase() === DEP.base.chainlinkEthUsd?.toLowerCase();
+    const address = proxied ? DEP!.base.chainlinkEthUsdProxy! : source;
     const tick = () =>
       pub.base
-        .readContract({ address: source, abi: ABI.feed, functionName: "latestAnswer" })
+        .readContract({ address, abi: ABI.feed, functionName: "latestAnswer" })
         .then((x) => live && set(x as bigint))
         .catch(() => {});
     tick();
@@ -107,6 +113,7 @@ const NAV = [
   { group: "Trade", items: [
     { to: "/app", label: "Overview", icon: "grid", end: true },
     { to: "/app/markets", label: "Markets", icon: "markets" },
+    { to: "/app/autopilot", label: "Autopilot", icon: "pilot" },
     { to: "/app/race", label: "Race lab", icon: "bolt" },
   ] },
   { group: "Build", items: [{ to: "/app/create", label: "New market", icon: "plus" }] },
@@ -115,11 +122,15 @@ const NAV = [
 const TITLES: [RegExp, string, string][] = [
   [/^\/app\/?$/, "Overview", "Live state of every market"],
   [/^\/app\/markets\/\d+/, "Market", "Trade and watch it close"],
+  [/^\/app\/autopilot/, "Autopilot", "Rounds that run themselves"],
   [/^\/app\/markets/, "Markets", "Pick one to trade"],
   [/^\/app\/race/, "Race lab", "Fire an answer, time the close"],
   [/^\/app\/create/, "New market", "Pick the answer, open the pool"],
   [/^\/app\/proof/, "Proof", "Every round, on-chain"],
 ];
+
+/** Resolver burn measured from its Lasna balance on Dec 1 (Cron ticks plus answer logs). */
+const BURN_PER_DAY = 7;
 
 function useFuel() {
   const [v, set] = useState<number>();
@@ -148,7 +159,7 @@ function Shell() {
   const [, title, sub] = TITLES.find(([r]) => r.test(loc.pathname)) ?? TITLES[0];
   const { markets } = useMarkets(10000);
   const openN = markets?.filter((m) => m.status === "Open").length;
-  const days = fuel !== undefined ? fuel / 1.2 : undefined;
+  const days = fuel !== undefined ? fuel / BURN_PER_DAY : undefined;
 
   useEffect(() => {
     document.body.classList.add("lx-body");
@@ -190,10 +201,10 @@ function Shell() {
             {fuel !== undefined ? fuel.toFixed(1) : "…"} <span>lREACT</span>
           </div>
           <div className="fuel-bar">
-            <i style={{ width: `${Math.min(100, ((days ?? 0) / 21) * 100)}%` }} />
+            <i style={{ width: `${Math.min(100, ((days ?? 0) / 7) * 100)}%` }} />
           </div>
           <div className="fuel-foot">
-            <span>{days !== undefined ? `~${Math.floor(days)} days idle` : ""}</span>
+            <span>{days !== undefined ? `~${days.toFixed(1)} days left` : ""}</span>
             <a href={addrUrl("lasna", DEP?.lasna.resolver)} target="_blank" rel="noreferrer">
               Reactscan <I n="ne" s={12} />
             </a>
@@ -249,6 +260,7 @@ function Shell() {
             <Route index element={<Overview />} />
             <Route path="markets" element={<MarketsPage />} />
             <Route path="markets/:id" element={<MarketDetail />} />
+            <Route path="autopilot" element={<AutopilotPage />} />
             <Route path="race" element={<RaceLab />} />
             <Route path="create" element={<CreateMarket />} />
             <Route path="proof" element={<Proof />} />
@@ -289,8 +301,17 @@ function OddsBar({ p, thin }: { p: number; thin?: boolean }) {
   );
 }
 
+function AutoBadge() {
+  return (
+    <span className="chip auto" title="Opened by the Lasna Autopilot">
+      <I n="pilot" s={12} /> Autopilot
+    </span>
+  );
+}
+
 function MarketCard({ m }: { m: Market }) {
   const now = useNow();
+  const auto = useAutopilotIds();
   const done = m.status === "Resolved";
   return (
     <Link to={`/app/markets/${m.id}`} className={`mcard ${done ? "done" : ""}`}>
@@ -298,7 +319,10 @@ function MarketCard({ m }: { m: Market }) {
         <span className="src">
           <ChainDot k="base" /> {feedName(m)}
         </span>
-        <StatusChip m={m} />
+        <span className="mcard-chips">
+          {auto.has(m.id) && <AutoBadge />}
+          <StatusChip m={m} />
+        </span>
       </div>
       <h4>{qText(m)}</h4>
       {done ? (
@@ -399,6 +423,8 @@ function Overview() {
           <div className="kpi-cap">What instant markets lost in the same test</div>
         </div>
       </section>
+
+      {autopilotDeployed && <AutopilotStrip />}
 
       <section className="grid g-8-4">
         <div className="card">
@@ -503,6 +529,37 @@ function Overview() {
         </section>
       )}
     </div>
+  );
+}
+
+function AutopilotStrip() {
+  const { ap } = useAutopilot();
+  const { markets } = useMarkets();
+  const now = useNow();
+  const rounds = ap ? roundViews(ap, markets, now) : [];
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h3>
+          <I n="pilot" s={15} /> Autopilot rounds
+        </h3>
+        <span className="ap-head-chips">
+          {ap && (
+            <>
+              <span className="chip live">
+                <i /> {ap.openRounds}/{ap.maxOpen} live
+              </span>
+              <span className="chip ghost mono">ETH {ap.lastPrice ? usd(ap.lastPrice, 2) : "…"}</span>
+            </>
+          )}
+          <Link to="/app/autopilot" className="link-sm">
+            Open <I n="ne" s={12} />
+          </Link>
+        </span>
+      </div>
+      {!ap ? <Skeleton h={36} n={3} /> : <RoundsTimeline rounds={rounds} now={now} hours={6} />}
+      <div className="foot-note">Rounds open and close themselves. No server: Lasna takes a Chainlink print from Base and opens each round on Unichain.</div>
+    </section>
   );
 }
 
@@ -640,6 +697,7 @@ function MarketDetail() {
   const [trail, setTrail] = useState<ResolutionTrail | undefined>();
   const now = useNow();
   const price = useFeedPrice(m && isPrice(m) ? m.spec.source : undefined);
+  const auto = useAutopilotIds();
   const resolved = m?.status === "Resolved";
 
   useEffect(() => {
@@ -727,7 +785,7 @@ function MarketDetail() {
           <div>
             <h2>{qText(m)}</h2>
             <span className="muted">
-              {feedName(m)} · market #{m.id}
+              {feedName(m)} · market #{m.id} {auto.has(m.id) && <AutoBadge />}
             </span>
           </div>
         </div>
@@ -1321,6 +1379,9 @@ function Proof() {
         { name: "LastcallHub", role: "Markets + callback", k: "uni" as const, a: DEP.unichain.hub },
         { name: "ConditionalTokens", role: "Gnosis CTF", k: "uni" as const, a: DEP.unichain.ctf },
         { name: "DemoFeed", role: "Chainlink-style feed", k: "base" as const, a: DEP.base.demoFeed },
+        ...(DEP.lasna.autopilot ? [{ name: "LastcallAutopilot", role: "Reactive contract, opens rounds", k: "lasna" as const, a: DEP.lasna.autopilot }] : []),
+        ...(DEP.unichain.autopilotMaker ? [{ name: "AutopilotMaker", role: "Callback, seeds rounds", k: "uni" as const, a: DEP.unichain.autopilotMaker }] : []),
+        ...(DEP.base.chainlinkEthUsd ? [{ name: "Chainlink ETH/USD", role: "Real aggregator", k: "base" as const, a: DEP.base.chainlinkEthUsd }] : []),
       ]
     : [];
   return (
