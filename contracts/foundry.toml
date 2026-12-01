@@ -15,3 +15,8 @@ runs = 512
 base_sepolia = "${BASE_SEPOLIA_RPC}"
 unichain_sepolia = "${UNICHAIN_SEPOLIA_RPC}"
 lasna = "https://lasna-rpc.rnk.dev/"
+
+[profile.default.invariant]
+runs = 256
+depth = 100
+fail_on_revert = true
