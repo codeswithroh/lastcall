@@ -17,7 +17,7 @@ export type Market = {
   liquidity: number; // tUSD in the pool (min side)
   orderDelay: number;
   spec: { chainId: number; source: Address; topic0: bigint; topic1: bigint; field: number; op: number; threshold: bigint };
-  resolution?: { originChainId: number; originTxHash: Hex; originBlock: number };
+  resolution?: { originChainId: number; originTxHash: Hex; originLogIndex: number; originBlock: number };
   yesId: bigint;
   noId: bigint;
   conditionId: Hex;
@@ -98,7 +98,7 @@ export async function fetchMarket(id: number): Promise<Market> {
     liquidity: Number(m.yesReserve < m.noReserve ? m.yesReserve : m.noReserve) / 1e6,
     orderDelay: Number(m.orderDelay),
     spec: { ...spec, chainId: Number(spec.chainId) },
-    resolution: m.status === 2 && res ? { originChainId: Number(res[0]), originTxHash: toHex(res[1], { size: 32 }), originBlock: Number(res[3]) } : undefined,
+    resolution: m.status === 2 && res ? { originChainId: Number(res[0]), originTxHash: toHex(res[1], { size: 32 }), originLogIndex: Number(res[2]), originBlock: Number(res[3]) } : undefined,
     yesId: m.yesId,
     noId: m.noId,
     conditionId: m.conditionId,

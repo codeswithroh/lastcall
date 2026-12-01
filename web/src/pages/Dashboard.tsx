@@ -22,6 +22,7 @@ import { failed, runs, stats } from "../lib/stats";
 import { autopilotDeployed, useAutopilot, useAutopilotIds } from "../lib/autopilot";
 import { RoundsTimeline, roundViews } from "../components/autopilot";
 import AutopilotPage from "./Autopilot";
+import VerifyPage from "./Verify";
 
 /* ================================================================== helpers */
 
@@ -121,6 +122,7 @@ const NAV = [
 ];
 const TITLES: [RegExp, string, string][] = [
   [/^\/app\/?$/, "Overview", "Live state of every market"],
+  [/^\/app\/markets\/\d+\/verify/, "Verify", "Re-check the close against Base"],
   [/^\/app\/markets\/\d+/, "Market", "Trade and watch it close"],
   [/^\/app\/autopilot/, "Autopilot", "Rounds that run themselves"],
   [/^\/app\/markets/, "Markets", "Pick one to trade"],
@@ -260,6 +262,7 @@ function Shell() {
             <Route index element={<Overview />} />
             <Route path="markets" element={<MarketsPage />} />
             <Route path="markets/:id" element={<MarketDetail />} />
+            <Route path="markets/:id/verify" element={<VerifyPage />} />
             <Route path="autopilot" element={<AutopilotPage />} />
             <Route path="race" element={<RaceLab />} />
             <Route path="create" element={<CreateMarket />} />
@@ -846,7 +849,12 @@ function MarketDetail() {
             <div className="card">
               <div className="card-head">
                 <h3>How it closed</h3>
-                <span className={`chip ${m.outcome === "YES" ? "yes" : "no"}`}>{m.outcome}</span>
+                <span className="ap-head-chips">
+                  <span className={`chip ${m.outcome === "YES" ? "yes" : "no"}`}>{m.outcome}</span>
+                  <Link to={`/app/markets/${m.id}/verify`} className="btn sm">
+                    <I n="proof" s={14} /> Verify
+                  </Link>
+                </span>
               </div>
               <LoopTrail legs={trail?.legs ?? [undefined, undefined]} txs={trail?.txs ?? { origin: r.originTxHash !== "0x" + "0".repeat(64) ? r.originTxHash : undefined }} />
               <div className="foot-note">
@@ -861,7 +869,17 @@ function MarketDetail() {
 
         <aside className="card order">
           {m.status !== "Open" ? (
-            <Empty icon="check" text={resolved ? `Closed ${m.outcome}. Trading is over.` : "Deadline passed. Reactive is resolving NO."} />
+            <Empty
+              icon="check"
+              text={resolved ? `Closed ${m.outcome}. Trading is over.` : "Deadline passed. Reactive is resolving NO."}
+              action={
+                resolved ? (
+                  <Link to={`/app/markets/${m.id}/verify`} className="btn primary sm">
+                    <I n="proof" s={14} /> Verify this close
+                  </Link>
+                ) : undefined
+              }
+            />
           ) : (
             <>
               <div className="seg big">
