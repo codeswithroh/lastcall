@@ -43,8 +43,8 @@ export const DEP = deployments as Deployments;
 export const deployed = DEP !== null;
 
 export const pub = {
-  base: createPublicClient({ chain: baseSepolia, transport: http("https://sepolia.base.org", { batch: { batchSize: 50, wait: 30 } }) }),
-  uni: createPublicClient({ chain: unichainSepolia, transport: http("https://sepolia.unichain.org", { batch: { batchSize: 50, wait: 30 } }) }),
+  base: createPublicClient({ chain: baseSepolia, batch: { multicall: { wait: 40 } }, transport: http("https://sepolia.base.org", { batch: { batchSize: 50, wait: 30 } }) }),
+  uni: createPublicClient({ chain: unichainSepolia, batch: { multicall: { wait: 40 } }, transport: http("https://sepolia.unichain.org", { batch: { batchSize: 50, wait: 30 } }) }),
   lasna: createPublicClient({ chain: lasna, transport: http("https://lasna-rpc.rnk.dev/", { batch: { batchSize: 50, wait: 30 } }) }),
 };
 

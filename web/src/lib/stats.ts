@@ -7,6 +7,7 @@ export type Run = {
   error?: string;
   txs?: { origin: string; reactive?: string; callback: string };
   chainTs?: { origin: number; reactive: number; callback: number; snipe: number };
+  blocks?: { origin: number; reactive?: number; callback: number };
   latency?: { chainOriginToReactiveS: number; chainReactiveToCallbackS: number; chainLoopS: number; wallLoopMs: number; wallSniperSendMs: number };
   snipe?: { outcome: "filled" | "refunded" | "reverted"; lpLoss: number; tx: string; settleTx?: string; reason?: number };
 };

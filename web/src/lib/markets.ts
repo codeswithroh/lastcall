@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { keccak256, toHex, type Address, type Hex } from "viem";
 import { ABI, DEP, pub } from "./chain";
 
@@ -115,39 +115,58 @@ async function fetchCached(id: number) {
   return m;
 }
 
-export function useMarkets(pollMs = 8000) {
-  const [markets, setMarkets] = useState<Market[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const alive = useRef(true);
+/* One shared poller for every component that needs the market list, so pages don't multiply RPC load. */
+const store: { markets: Market[] | null; error: string | null; subs: Set<() => void>; timer?: ReturnType<typeof setInterval>; busy: boolean } = {
+  markets: null,
+  error: null,
+  subs: new Set(),
+  busy: false,
+};
+const emit = () => store.subs.forEach((f) => f());
+
+async function pollMarkets() {
+  if (!DEP || store.busy) return;
+  store.busy = true;
+  try {
+    const count = Number(await pub.uni.readContract({ address: DEP.unichain.hub, abi: ABI.hub, functionName: "marketCount" }));
+    const ids = Array.from({ length: Math.min(count, 120) }, (_, i) => count - i);
+    const prev = new Map((store.markets ?? []).map((m) => [m.id, m]));
+    const got = await Promise.allSettled(ids.map(fetchCached));
+    const ms = got.map((r, i) => (r.status === "fulfilled" ? r.value : prev.get(ids[i]))).filter((m): m is Market => !!m);
+    const rank = { Open: 0, Closed: 1, Resolved: 2 } as const;
+    ms.sort((a, b) => rank[a.status] - rank[b.status] || b.id - a.id);
+    store.markets = ms;
+    store.error = ms.length || !count ? null : "Couldn't reach Unichain RPC";
+  } catch (e) {
+    if (!store.markets) store.error = (e as Error).message.split("\n")[0];
+  } finally {
+    store.busy = false;
+    emit();
+  }
+}
+
+export function useMarkets(_pollMs = 8000) {
+  const [, force] = useState(0);
   useEffect(() => {
-    alive.current = true;
     if (!DEP) {
-      setMarkets([]);
+      store.markets = [];
       return;
     }
-    const tick = async () => {
-      try {
-        const count = Number(await pub.uni.readContract({ address: DEP!.unichain.hub, abi: ABI.hub, functionName: "marketCount" }));
-        const ids = Array.from({ length: Math.min(count, 120) }, (_, i) => count - i);
-        const ms = await Promise.all(ids.map(fetchCached));
-        const rank = { Open: 0, Closed: 1, Resolved: 2 } as const;
-        ms.sort((a, b) => rank[a.status] - rank[b.status] || b.id - a.id);
-        if (alive.current) {
-          setMarkets(ms);
-          setError(null);
-        }
-      } catch (e) {
-        if (alive.current) setError((e as Error).message.split("\n")[0]);
+    const f = () => force((x) => x + 1);
+    store.subs.add(f);
+    if (!store.timer) {
+      pollMarkets();
+      store.timer = setInterval(pollMarkets, 8000);
+    }
+    return () => {
+      store.subs.delete(f);
+      if (!store.subs.size && store.timer) {
+        clearInterval(store.timer);
+        store.timer = undefined;
       }
     };
-    tick();
-    const t = setInterval(tick, pollMs);
-    return () => {
-      alive.current = false;
-      clearInterval(t);
-    };
-  }, [pollMs]);
-  return { markets, error };
+  }, []);
+  return { markets: store.markets, error: store.error };
 }
 
 export function useHeads(pollMs = 3000) {
