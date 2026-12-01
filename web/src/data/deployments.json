@@ -1,0 +1,18 @@
+{
+  "lasna": {
+    "chainId": 5318007,
+    "resolver": "0xe7EB5fBc393c49162f2Bc4a0dE14622AE622504B"
+  },
+  "unichain": {
+    "chainId": 1301,
+    "hub": "0x4814c84150eF734AC9d2Df3567001811F7EaA524",
+    "ctf": "0x1eCE5c961BB5E6Ba7CAFce0C5Dea8F5FDD158471",
+    "tusd": "0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630",
+    "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1"
+  },
+  "base": {
+    "chainId": 84532,
+    "demoFeed": "0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630",
+    "benchFeed": "0x640Ff1D8343cb0DF03B657cA6Ab679BdD85e77Ee"
+  }
+}
