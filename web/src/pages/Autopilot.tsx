@@ -90,10 +90,14 @@ export default function AutopilotPage() {
             <span className="kpi-chip">{done.length ? `${Math.round((yes / done.length) * 100)}% YES` : "–"}</span>
           </div>
           <div className="kpi-num">{done.length}</div>
-          <div className="kpi-split">
-            <i className="y" style={{ flexGrow: yes || 0.001 }} />
-            <i className="n" style={{ flexGrow: done.length - yes || 0.001 }} />
-          </div>
+          {done.length ? (
+            <div className="kpi-split">
+              <i className="y" style={{ flexGrow: yes || 0.001 }} />
+              <i className="n" style={{ flexGrow: done.length - yes || 0.001 }} />
+            </div>
+          ) : (
+            <div className="kpi-cap">The first close shows up here.</div>
+          )}
         </div>
       </section>
 
