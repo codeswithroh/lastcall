@@ -2,7 +2,7 @@
 
 **Prediction markets that close the second the answer is on-chain.**
 
-Reactive Omni Buildathon · track **Every Second Counts** · testnet only
+Reactive Omni Buildathon · track **Every Second Counts** · testnet only · **[Live app](https://lastcall-pink.vercel.app/app)**
 
 A Lastcall market resolves on an event that already happens on-chain, such as a Chainlink price print, a governor vote or a vault deposit. A Reactive contract on Lasna watches that event on Base Sepolia. When it fires, one callback stops trading on Unichain Sepolia and reports the payout to the Gnosis Conditional Tokens Framework (the CTF Polymarket settles on). Nothing off-chain is involved.
 
