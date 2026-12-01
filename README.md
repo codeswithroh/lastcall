@@ -13,6 +13,7 @@
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
   <img src="https://img.shields.io/badge/tests-26_passing-4ade80?style=flat-square" alt="26 tests passing">
   <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a4a8a5?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -23,7 +24,8 @@
   <a href="#proof">Proof</a> •
   <a href="#try-it-in-two-minutes">Try it</a> •
   <a href="#run-it-locally">Run locally</a> •
-  <a href="#repository">Repository</a>
+  <a href="#repository">Repository</a> •
+  <a href="#license">License</a>
 </p>
 
 <p align="center">
@@ -200,3 +202,7 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 [Reactive Network](https://reactive.network) ([`reactive-lib`](https://github.com/Reactive-Network/reactive-lib)) · [Gnosis Conditional Tokens](https://github.com/gnosis/conditional-tokens-contracts) · [OpenZeppelin](https://github.com/OpenZeppelin/openzeppelin-contracts) · [Foundry](https://github.com/foundry-rs/foundry) · [viem](https://viem.sh) · [Vite](https://vite.dev) + [React](https://react.dev)
 
 Built during the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail).
+
+## License
+
+[MIT](LICENSE). The Gnosis Conditional Tokens contracts under `contracts/lib/conditional-tokens` keep their own LGPL-3.0 license.
