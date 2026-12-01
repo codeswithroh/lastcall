@@ -11,7 +11,8 @@
   <img src="https://img.shields.io/badge/track-Every_Second_Counts-1c1e1c?style=flat-square" alt="Track">
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/live_loops-40%2F40-4ade80?style=flat-square" alt="40 of 40 live loops"></a>
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
-  <img src="https://img.shields.io/badge/tests-40_passing-4ade80?style=flat-square" alt="40 tests passing">
+  <a href="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml"><img src="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/tests-44_passing-4ade80?style=flat-square" alt="44 tests passing">
   <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a4a8a5?style=flat-square" alt="MIT license"></a>
 </p>
@@ -200,6 +201,8 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 | [`contracts/src/ctf/CTF.sol`](contracts/src/ctf/CTF.sol) | Gnosis Conditional Tokens, upstream and unmodified (solc 0.5.17) |
 | [`contracts/test/Lastcall.t.sol`](contracts/test/Lastcall.t.sol) | 26 tests incl. fuzzing; replays the loop with a mock system contract |
 | [`contracts/test/Autopilot.t.sol`](contracts/test/Autopilot.t.sol) | 14 tests: the Autopilot loop end to end, caps, pause, callback gas |
+| [`contracts/test/HubInvariant.t.sol`](contracts/test/HubInvariant.t.sol) | Invariants over 25,600 random calls: hub stays solvent, each market resolves once, refunds never exceed deposits |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: forge test with submodules, gas snapshot, web build, Slither report |
 | [`bots/src/bench.ts`](bots/src/bench.ts) | Live benchmark: fire answers, race a sniper, record every tx |
 | [`bots/src/judge.ts`](bots/src/judge.ts) | Generates JUDGE.md from chain data |
 | [`web/`](web/) | Landing page and dashboard (Vite, React, viem). Reads chain data directly, no backend |

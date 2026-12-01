@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contracts:
+    name: Contracts (forge test, gas snapshot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Build
+        run: forge build --sizes
+      - name: Test (unit, fuzz, invariant)
+        run: forge test -vv
+      - name: Gas snapshot
+        run: forge snapshot --snap gas-snapshot.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gas-snapshot
+          path: contracts/gas-snapshot.txt
+
+  web:
+    name: Web (typecheck, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+
+  slither:
+    name: Static analysis (Slither, report only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install slither-analyzer==0.10.4
+      - name: Slither
+        run: |
+          forge build
+          slither . --filter-paths "lib/|test/|src/ctf/" --exclude-dependencies --checklist --show-ignored-findings > slither-report.md || true
+          tail -n 40 slither-report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slither-report
+          path: contracts/slither-report.md
