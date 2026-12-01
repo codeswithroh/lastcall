@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/track-Every_Second_Counts-1c1e1c?style=flat-square" alt="Track">
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/live_loops-40%2F40-4ade80?style=flat-square" alt="40 of 40 live loops"></a>
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
-  <img src="https://img.shields.io/badge/tests-26_passing-4ade80?style=flat-square" alt="26 tests passing">
+  <img src="https://img.shields.io/badge/tests-40_passing-4ade80?style=flat-square" alt="40 tests passing">
   <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a4a8a5?style=flat-square" alt="MIT license"></a>
 </p>
@@ -69,18 +69,24 @@ The usual fixes are worse in other ways:
 - **Receipts and retries.** The hub's `MarketResolved` event is the receipt. A close that isn't acknowledged within 45 s is sent again, up to 4 times, and the hub ignores duplicates.
 - **A cheap clock.** A slow Cron tick (about every 17 min) is always on. The 10 s tick turns on only near deadlines or while a close waits for its receipt. That cut idle cost from ~120 to ~1.2 lREACT a day.
 - **Standard payouts.** Positions are Gnosis CTF ERC-1155 tokens, so winners redeem with `redeemPositions` the same way as on any CTF market.
+- **Autopilot: rounds with no server.** A second reactive contract opens rolling 2-hour rounds on the real Chainlink ETH/USD feed on Base Sepolia. When a round closes, it takes the next print, asks a maker contract on Unichain to open a new round 0.5% above or below it, and unsubscribes until it needs a price again.
+- **Verify any close in the browser.** Each resolved market links to a page that fetches the original Base log, re-runs the market's rule in JS and checks every field, the hub's receipt and the CTF payout. NO closes get a block-by-block scan for a missed answer.
 - **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
 
 ## Screens
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screens/overview.png" alt="Overview"><br><b>Overview.</b> Close time for every round, sniper outcomes, open markets.</td>
+    <td width="50%"><img src="docs/screens/overview.png" alt="Overview"><br><b>Overview.</b> Autopilot rounds, close time for every round, sniper outcomes, open markets.</td>
     <td width="50%"><img src="docs/screens/market.png" alt="Market"><br><b>Market.</b> Live feed vs the market's line, odds, trade ticket with a live quote.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screens/race.png" alt="Race lab"><br><b>Race lab.</b> Fire an answer on Base and time the close on Unichain.</td>
     <td width="50%"><img src="docs/screens/proof.png" alt="Proof"><br><b>Proof.</b> 40 live rounds, every transaction linked.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screens/autopilot.png" alt="Autopilot"><br><b>Autopilot.</b> Chainlink ETH/USD against every round's line, live and closed.</td>
+    <td width="50%"><img src="docs/screens/verify.png" alt="Verify"><br><b>Verify.</b> A closed market re-checked against the raw Base log, 9 of 9 checks.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screens/markets.png" alt="Markets"><br><b>Markets.</b> Odds, rule, delay and countdown on every card.</td>
@@ -116,6 +122,8 @@ sequenceDiagram
 5. **No answer.** Cron resolves NO after the deadline plus 20 s of grace.
 6. **Redeem.** Winners call `redeemPositions` on the CTF.
 
+**Autopilot.** `LastcallAutopilot` on Lasna watches the hub for its own rounds (`MarketCreated` filtered on the maker as creator) and for `MarketResolved`. When a round closes, or a Cron tick finds fewer than 2 open, it subscribes to Chainlink `AnswerUpdated` on Base, takes the next print and sends `openRound(price, side)` to `AutopilotMaker` on Unichain, which seeds the new market with 200 tUSD and recycles finished rounds' liquidity. The resolver then closes the round like any other market.
+
 ## Proof
 
 40 live rounds on Base Sepolia → Lasna → Unichain Sepolia, 0 failures. Every number below comes from block timestamps. [JUDGE.md](JUDGE.md) is generated from chain data and lists every transaction.
@@ -141,6 +149,9 @@ An earlier deployment (v1, 42 rounds, 863.53 vs 0.00 tUSD) is kept in [`results/
 | ConditionalTokens (Gnosis, unmodified) | Unichain Sepolia | [`0x1eCE…8471`](https://sepolia.uniscan.xyz/address/0x1eCE5c961BB5E6Ba7CAFce0C5Dea8F5FDD158471) |
 | TestUSD (collateral, 1,000/h faucet) | Unichain Sepolia | [`0xee1a…C630`](https://sepolia.uniscan.xyz/address/0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630) |
 | DemoFeed (emits Chainlink `AnswerUpdated`) | Base Sepolia | [`0xee1a…C630`](https://sepolia.basescan.org/address/0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630) |
+| LastcallAutopilot (reactive, opens rounds) | Reactive Lasna | [`0x1Fe0…b563`](https://lasna.reactscan.net/address/0x1Fe06D3D41c3c9C172580d91742949B0D718b563) |
+| AutopilotMaker (callback, seeds rounds) | Unichain Sepolia | [`0x773E…6D2F`](https://sepolia.uniscan.xyz/address/0x773Ece73f55aE23a0789cD0BE432f9Cd84146D2F) |
+| Chainlink ETH/USD aggregator (real) | Base Sepolia | [`0xa24A…e7a3`](https://sepolia.basescan.org/address/0xa24A68DD788e1D7eb4CA517765CFb2b7e217e7a3) |
 
 ## Try it in two minutes
 
@@ -182,13 +193,17 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 |---|---|
 | [`contracts/src/reactive/LastcallResolver.sol`](contracts/src/reactive/LastcallResolver.sol) | Reactive contract: runtime subscriptions, rule checks, Cron deadlines, receipts and retries |
 | [`contracts/src/unichain/LastcallHub.sol`](contracts/src/unichain/LastcallHub.sol) | Markets, delayed order book over a CPMM, CTF oracle, Reactive callback |
+| [`contracts/src/reactive/LastcallAutopilot.sol`](contracts/src/reactive/LastcallAutopilot.sol) | Reactive contract that opens rolling Chainlink rounds, following the feed only while it needs a price |
+| [`contracts/src/unichain/AutopilotMaker.sol`](contracts/src/unichain/AutopilotMaker.sol) | Callback that opens each round, writes its question and recycles finished rounds |
 | [`contracts/src/shared/Predicate.sol`](contracts/src/shared/Predicate.sol) | How a market reads its answer from one log |
 | [`contracts/src/base/DemoFeed.sol`](contracts/src/base/DemoFeed.sol) | Price feed that emits Chainlink's exact `AnswerUpdated` event |
 | [`contracts/src/ctf/CTF.sol`](contracts/src/ctf/CTF.sol) | Gnosis Conditional Tokens, upstream and unmodified (solc 0.5.17) |
 | [`contracts/test/Lastcall.t.sol`](contracts/test/Lastcall.t.sol) | 26 tests incl. fuzzing; replays the loop with a mock system contract |
+| [`contracts/test/Autopilot.t.sol`](contracts/test/Autopilot.t.sol) | 14 tests: the Autopilot loop end to end, caps, pause, callback gas |
 | [`bots/src/bench.ts`](bots/src/bench.ts) | Live benchmark: fire answers, race a sniper, record every tx |
 | [`bots/src/judge.ts`](bots/src/judge.ts) | Generates JUDGE.md from chain data |
 | [`web/`](web/) | Landing page and dashboard (Vite, React, viem). Reads chain data directly, no backend |
+| [`web/src/lib/verify.ts`](web/src/lib/verify.ts) | In-browser re-check of a closed market against Base, Lasna and Unichain |
 
 ## Limits
 
@@ -196,6 +211,7 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 - A rule reads one field of one event. A ratio, such as a price from AMM reserves, needs a contract that emits the derived value.
 - An answer that lands within 20 s after the deadline can still resolve YES if it reaches Reactive first. Trading has already stopped by then.
 - `topic1 = 0` means "any", so a rule can't filter on a literal zero topic.
+- Every event delivered to a reactive contract costs lREACT. Chainlink ETH/USD prints every few minutes on Base Sepolia, which is most of the resolver's measured ~7 lREACT a day. The Autopilot follows the feed only while it needs a price for that reason.
 
 ## Built with
 
