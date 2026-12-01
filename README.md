@@ -1,92 +1,202 @@
-# Lastcall
+<p align="center">
+  <a href="https://lastcall-pink.vercel.app"><img src="docs/logo.svg" alt="Lastcall" width="88"></a>
+</p>
 
-**Prediction markets that close the second the answer is on-chain.**
+<h1 align="center">Lastcall</h1>
 
-Reactive Omni Buildathon · track **Every Second Counts** · testnet only · **[Live app](https://lastcall-pink.vercel.app/app)**
+<h4 align="center">Prediction markets that close the second the answer is on-chain.</h4>
 
-A Lastcall market resolves on an event that already happens on-chain, such as a Chainlink price print, a governor vote or a vault deposit. A Reactive contract on Lasna watches that event on Base Sepolia. When it fires, one callback stops trading on Unichain Sepolia and reports the payout to the Gnosis Conditional Tokens Framework (the CTF Polymarket settles on). Nothing off-chain is involved.
+<p align="center">
+  <a href="https://reactive.network"><img src="https://img.shields.io/badge/Reactive_Network-Omni-ff5a1f?style=flat-square" alt="Reactive Network Omni"></a>
+  <img src="https://img.shields.io/badge/track-Every_Second_Counts-1c1e1c?style=flat-square" alt="Track">
+  <a href="JUDGE.md"><img src="https://img.shields.io/badge/live_loops-40%2F40-4ade80?style=flat-square" alt="40 of 40 live loops"></a>
+  <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
+  <img src="https://img.shields.io/badge/tests-26_passing-4ade80?style=flat-square" alt="26 tests passing">
+  <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
+</p>
 
-Every order waits a few seconds before it fills. If the answer arrives first, the order is refunded. That delay only has to outlast the Reactive loop, so with Omni's ~1 s blocks it can be short enough that honest traders barely notice, and a bot that trades after the answer is refunded instead of taking LPs' money.
+<p align="center">
+  <a href="https://lastcall-pink.vercel.app"><b>Live app</b></a> •
+  <a href="#the-problem">Problem</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#how-it-works">How it works</a> •
+  <a href="#proof">Proof</a> •
+  <a href="#try-it-in-two-minutes">Try it</a> •
+  <a href="#run-it-locally">Run locally</a> •
+  <a href="#repository">Repository</a>
+</p>
 
-## Why this needs Reactive
+<p align="center">
+  <a href="https://lastcall-pink.vercel.app"><img src="docs/screens/hero.gif" alt="Lastcall landing page" width="100%"></a>
+</p>
 
-The answer lives on Base and the market lives on Unichain. Neither chain can see the other.
+A Lastcall market resolves on an event that already happens on-chain, like a Chainlink price print, a governor vote or a vault deposit.
 
-| Alternative | Problem |
+1. A Reactive contract on **Lasna** watches that event on **Base Sepolia**.
+2. When the event fires, one callback stops trading on **Unichain Sepolia** and reports the payout to the **Gnosis Conditional Tokens Framework**, the CTF that Polymarket settles on.
+3. Nothing off-chain is involved: no keeper bot and no admin key.
+
+Every order waits a few seconds before it fills, and is refunded if the answer arrives first. On Omni's ~1 s blocks the whole loop takes about 2 s, so a 5 s wait is enough to stop a bot that trades after the answer, and short enough that honest traders barely notice.
+
+## The problem
+
+A prediction market stays open after its answer already exists somewhere on-chain. Whoever sees the answer first buys the winning side at the old price, and the pool's LPs pay for it.
+
+We measured this with one sniper bot running against both kinds of market:
+
+| | Instant market | Lastcall market (5 s delay) |
+|---|---|---|
+| Sniper buys the winning side right after the answer | 20/20 filled | **20/20 refunded** |
+| Taken from LPs | **822.41 tUSD** | **0.00 tUSD** |
+
+The usual fixes are worse in other ways:
+
+| Approach | What goes wrong |
 |---|---|
-| Optimistic oracle | Hours to days before payout. The market stays open or frozen meanwhile |
-| Resolver bot | A server to keep alive and one key that can settle every market |
-| Bridge or messaging protocol | Someone still has to notice the event and send the message |
-| **Reactive** | Subscribes to the event, checks the rule in `react()`, closes the market in one callback |
+| Optimistic oracle | Hours to days before payout. The market sits open or frozen meanwhile |
+| Resolver bot | A server to keep alive, and one key that can settle every market |
+| Bridge or messaging | Someone still has to notice the event and send the message |
+| **Reactive (Lastcall)** | Subscribes to the event, checks the rule in `react()`, closes the market in one callback |
 
-Reactive's [2026 outlook](https://blog.reactive.network/reactive-network-utility-looking-forward-to-2026/) lists prediction-market automation as a target use case. The [official demo](https://github.com/Reactive-Network/reactive-smart-contract-demos/tree/main/src/demos/automated-prediction-market) resolves by multisig vote and uses Reactive only for payouts. In Lastcall the reactive contract is the oracle.
+## Key features
+
+- **Any on-chain event is an answer.** A market names a chain, a contract, an event, one field (a topic or a data word), a comparison and a threshold. Chainlink's `AnswerUpdated` works as-is.
+- **Runtime subscriptions.** When a market opens, the resolver calls `SYSTEM.subscribe()` from inside `react()`. Markets on the same event share one subscription.
+- **Anti-sniping order delay.** Buys and sells queue for `orderDelay` seconds. If the answer lands first, the order is refunded. Matured orders settle in FIFO order on the next trade.
+- **Deadlines without a bot.** Reactive's own Cron resolves NO after the deadline plus 20 s.
+- **Receipts and retries.** The hub's `MarketResolved` event is the receipt. A close that isn't acknowledged within 45 s is sent again, up to 4 times, and the hub ignores duplicates.
+- **A cheap clock.** A slow Cron tick (about every 17 min) is always on. The 10 s tick turns on only near deadlines or while a close waits for its receipt. That cut idle cost from ~120 to ~1.2 lREACT a day.
+- **Standard payouts.** Positions are Gnosis CTF ERC-1155 tokens, so winners redeem with `redeemPositions` the same way as on any CTF market.
+- **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
+
+## Screens
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screens/overview.png" alt="Overview"><br><b>Overview.</b> Close time for every round, sniper outcomes, open markets.</td>
+    <td width="50%"><img src="docs/screens/market.png" alt="Market"><br><b>Market.</b> Live feed vs the market's line, odds, trade ticket with a live quote.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screens/race.png" alt="Race lab"><br><b>Race lab.</b> Fire an answer on Base and time the close on Unichain.</td>
+    <td width="50%"><img src="docs/screens/proof.png" alt="Proof"><br><b>Proof.</b> 40 live rounds, every transaction linked.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screens/markets.png" alt="Markets"><br><b>Markets.</b> Odds, rule, delay and countdown on every card.</td>
+    <td width="50%"><img src="docs/screens/create.png" alt="New market"><br><b>New market.</b> Four steps with a live preview. The delay slider marks the slowest measured close.</td>
+  </tr>
+</table>
 
 ## How it works
 
-```
-Base Sepolia                 Reactive Lasna                      Unichain Sepolia
-DemoFeed / any contract      LastcallResolver                    LastcallHub + Gnosis CTF
-  AnswerUpdated(4100) ──────▶ react(): rule holds? ─── callback ─▶ resolve(): stop trading,
-                               request resolve(YES)                 reportPayouts([1,0])
-                                     ▲                                     │
-                                     └──────── MarketResolved (receipt) ◀──┘
-Cron10 tick ────────────────▶ deadline passed? resolve(NO)
-                              no receipt in 45 s? send again (max 4)
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as Trader
+    participant H as LastcallHub<br/>(Unichain Sepolia)
+    participant R as LastcallResolver<br/>(Reactive Lasna)
+    participant F as Price feed<br/>(Base Sepolia)
+    T->>H: createMarket(rule, deadline, liquidity, delay)
+    H-->>R: MarketCreated
+    R->>R: SYSTEM.subscribe(rule's event)
+    T->>H: buy YES (queued for 5 s)
+    F-->>R: AnswerUpdated(4,100)
+    R->>R: react(): does the rule hold?
+    R->>H: callback resolve(YES, origin tx, log index)
+    H->>H: stop trading, refund queued orders, CTF.reportPayouts
+    H-->>R: MarketResolved (receipt)
+    Note over R,H: No answer by the deadline: Cron resolves NO.<br/>No receipt in 45 s: the resolver sends the close again.
 ```
 
-1. **Open.** `createMarket` on the hub names the answer: chain, contract, event (`topic0`), optional `topic1` filter, field (a topic or data word), comparison and threshold. It prepares a CTF condition with the hub as oracle and seeds a constant-product pool over YES/NO.
-2. **Subscribe at runtime.** The resolver sees `MarketCreated` and calls `SYSTEM.subscribe()` for that market's event from inside `react()`. Markets on the same event share one subscription.
-3. **Trade.** Buys and sells are queued for the market's `orderDelay`, then filled at the pool price by the trader, by anyone, or by the next trade (up to 4 matured orders settle for free).
-4. **Answer.** The first matching log before the deadline makes the resolver request `resolve(YES)`, carrying the origin tx hash, log index and block. The hub stops trading, reports payouts to the CTF and emits `MarketResolved`.
-5. **No answer.** Reactive's Cron10 tick resolves NO after the deadline plus 20 s of grace.
-6. **Receipts.** Reactive callbacks don't confirm delivery. The resolver subscribes to the hub's `MarketResolved` as the receipt and re-sends a resolve that isn't acknowledged within 45 s. Duplicates are ignored on the hub.
-7. **Redeem.** Winners call `redeemPositions` on the CTF, as on any CTF market.
+1. **Open.** `createMarket` on the hub sets the rule, prepares a CTF condition with the hub as oracle, and seeds a constant-product pool over YES/NO.
+2. **Subscribe.** The resolver sees `MarketCreated` and subscribes to that market's event at runtime.
+3. **Trade.** Orders queue for the market's delay, then fill at the pool price.
+4. **Answer.** The first matching log before the deadline makes the resolver request `resolve(YES)`. The request carries the origin tx hash, log index and block, so anyone can check it later.
+5. **No answer.** Cron resolves NO after the deadline plus 20 s of grace.
+6. **Redeem.** Winners call `redeemPositions` on the CTF.
 
 ## Proof
 
-40 live rounds on Base Sepolia → Lasna → Unichain Sepolia, 0 failures. Full tables with every tx hash: [JUDGE.md](JUDGE.md) (generated from chain data).
+40 live rounds on Base Sepolia → Lasna → Unichain Sepolia, 0 failures. Every number below comes from block timestamps. [JUDGE.md](JUDGE.md) is generated from chain data and lists every transaction.
 
-| | Instant market (no delay) | Lastcall market (5 s delay) |
-|---|---|---|
-| Answer on Base → market closed on Unichain | p50 2 s, p99 3 s | same loop |
-| Sniper buys the winning side right after the answer | 20/20 filled | 20/20 refunded |
-| Taken from LPs | **822.41 tUSD** | **0.00 tUSD** |
-
-An earlier deployment (v1, 42 rounds, same result: 863.53 vs 0.00 tUSD) is kept in [`results/JUDGE-v1.md`](results/JUDGE-v1.md). v2 replaced it after measuring the resolver's idle cost: the always-on 10 s Cron cost ~120 lREACT a day. v2 keeps only a ~17 min tick running and turns the 10 s tick on near deadlines and while a resolve waits for its receipt, which brought idle cost to ~1.2 lREACT a day.
-
-| What | Where |
+| Metric | Result |
 |---|---|
-| Contracts | `contracts/deployments/testnet.json` |
-| Full loops (origin → reactive → callback) | `results/runs.jsonl`, Proof page |
-| Latency method | Block timestamps on all three chains, plus wall-clock from the bot |
+| Answer on Base → market closed on Unichain | **p50 2 s**, p90 3 s, p99 3 s |
+| Same, wall clock seen by the bot | p50 3.38 s |
+| Sniper on instant markets | 20/20 filled, LPs lost 822.41 tUSD |
+| Sniper on Lastcall markets | 20/20 refunded, LPs lost 0.00 tUSD |
+| Sniper reaction time | sends a median 331 ms after seeing the Base receipt |
+
+The order delay has to outlast the slowest close. Measured p99 is 3 s, so 5 s is enough. On Reactive's previous ~7 s blocks the same loop would need a delay of roughly 12 s.
+
+An earlier deployment (v1, 42 rounds, 863.53 vs 0.00 tUSD) is kept in [`results/JUDGE-v1.md`](results/JUDGE-v1.md). v2 replaced it after we measured the resolver's idle cost.
+
+### Deployed contracts
+
+| Contract | Chain | Address |
+|---|---|---|
+| LastcallResolver (reactive) | Reactive Lasna | [`0xe7EB…504B`](https://lasna.reactscan.net/address/0xe7EB5fBc393c49162f2Bc4a0dE14622AE622504B) |
+| LastcallHub (callback, CTF oracle) | Unichain Sepolia | [`0x4814…A524`](https://sepolia.uniscan.xyz/address/0x4814c84150eF734AC9d2Df3567001811F7EaA524) |
+| ConditionalTokens (Gnosis, unmodified) | Unichain Sepolia | [`0x1eCE…8471`](https://sepolia.uniscan.xyz/address/0x1eCE5c961BB5E6Ba7CAFce0C5Dea8F5FDD158471) |
+| TestUSD (collateral, 1,000/h faucet) | Unichain Sepolia | [`0xee1a…C630`](https://sepolia.uniscan.xyz/address/0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630) |
+| DemoFeed (emits Chainlink `AnswerUpdated`) | Base Sepolia | [`0xee1a…C630`](https://sepolia.basescan.org/address/0xee1a5B5cacDb700e05f37e4B3ee70aEedA3aC630) |
+
+## Try it in two minutes
+
+No install needed. You need a browser wallet with a little Base Sepolia ETH.
+
+1. Open **[lastcall-pink.vercel.app/app/race](https://lastcall-pink.vercel.app/app/race)** and connect your wallet.
+2. Pick a market and press **Push the price across**. The clock starts when your Base transaction lands.
+3. Watch the three nodes light up: answer on Base, `react()` on Lasna, market closed on Unichain. Each leg links to its transaction.
+4. To trade, open any market. Your first order claims 1,000 tUSD from the faucet, and the ticket shows the 5 s delay before it fills.
+
+## Run it locally
+
+Requirements: [Foundry](https://book.getfoundry.sh), [Bun](https://bun.sh), and a testnet-only key funded with Base and Unichain Sepolia ETH.
+
+```bash
+git clone --recursive https://github.com/codeswithroh/lastcall && cd lastcall
+cp .env.example .env                       # add PRIVATE_KEY
+```
+
+```bash
+cd contracts && forge test                 # 26 tests, incl. fuzzing
+```
+
+```bash
+scripts/deploy.sh                          # buys lREACT, deploys to 3 chains, wires them up
+```
+
+```bash
+cd bots && bun install && bun src/seed.ts && bun src/bench.ts 40   # live benchmark
+```
+
+```bash
+cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard on :5173
+```
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `contracts/src/reactive/LastcallResolver.sol` | Reactive contract: runtime subscriptions, rule checks, Cron deadlines, receipts and retries |
-| `contracts/src/unichain/LastcallHub.sol` | Markets, delayed order book over a CPMM, CTF oracle, Reactive callback |
-| `contracts/src/shared/Predicate.sol` | How a market reads its answer from one log |
-| `contracts/src/base/DemoFeed.sol` | Price feed that emits Chainlink's exact `AnswerUpdated` event |
-| `contracts/src/ctf/CTF.sol` | Gnosis Conditional Tokens, upstream and unmodified (solc 0.5.17) |
-| `contracts/test/Lastcall.t.sol` | 26 tests incl. fuzzing. Replays the loop with a mock system contract |
-| `bots/src/bench.ts` | Live benchmark: fire answers, race a sniper, record every tx |
-| `web/` | Landing page and dashboard (Vite + React + viem, reads chain data directly) |
-
-## Run it
-
-```bash
-cp .env.example .env        # add a testnet-only PRIVATE_KEY with Base + Unichain Sepolia ETH
-cd contracts && forge test  # 26 tests
-cd .. && scripts/deploy.sh  # buys lREACT from the faucet, deploys to 3 chains, wires them up
-cd bots && bun install && bun src/seed.ts && bun src/bench.ts 40
-cd ../web && bun install && bun scripts/sync.ts && bun run dev
-```
+| [`contracts/src/reactive/LastcallResolver.sol`](contracts/src/reactive/LastcallResolver.sol) | Reactive contract: runtime subscriptions, rule checks, Cron deadlines, receipts and retries |
+| [`contracts/src/unichain/LastcallHub.sol`](contracts/src/unichain/LastcallHub.sol) | Markets, delayed order book over a CPMM, CTF oracle, Reactive callback |
+| [`contracts/src/shared/Predicate.sol`](contracts/src/shared/Predicate.sol) | How a market reads its answer from one log |
+| [`contracts/src/base/DemoFeed.sol`](contracts/src/base/DemoFeed.sol) | Price feed that emits Chainlink's exact `AnswerUpdated` event |
+| [`contracts/src/ctf/CTF.sol`](contracts/src/ctf/CTF.sol) | Gnosis Conditional Tokens, upstream and unmodified (solc 0.5.17) |
+| [`contracts/test/Lastcall.t.sol`](contracts/test/Lastcall.t.sol) | 26 tests incl. fuzzing; replays the loop with a mock system contract |
+| [`bots/src/bench.ts`](bots/src/bench.ts) | Live benchmark: fire answers, race a sniper, record every tx |
+| [`bots/src/judge.ts`](bots/src/judge.ts) | Generates JUDGE.md from chain data |
+| [`web/`](web/) | Landing page and dashboard (Vite, React, viem). Reads chain data directly, no backend |
 
 ## Limits
 
-- Testnet prototype. Test tokens, a demo feed anyone can move (up to 30% per push), unaudited contracts.
-- A rule reads one field of one event. Ratios (e.g. price from AMM reserves) need a contract that emits the derived value.
-- An answer that arrives within 20 s after the deadline can still resolve YES if it reaches Reactive first. Trading has already stopped by then.
-- `topic1 = 0` means "any". A rule can't filter on a literal zero topic.
-- Built during the event. Dependencies: `reactive-lib-omni`, Gnosis `conditional-tokens-contracts`, OpenZeppelin, forge-std, viem.
+- Testnet prototype: test tokens, a demo feed anyone can move (up to 30% per push), and unaudited contracts.
+- A rule reads one field of one event. A ratio, such as a price from AMM reserves, needs a contract that emits the derived value.
+- An answer that lands within 20 s after the deadline can still resolve YES if it reaches Reactive first. Trading has already stopped by then.
+- `topic1 = 0` means "any", so a rule can't filter on a literal zero topic.
+
+## Built with
+
+[Reactive Network](https://reactive.network) ([`reactive-lib`](https://github.com/Reactive-Network/reactive-lib)) · [Gnosis Conditional Tokens](https://github.com/gnosis/conditional-tokens-contracts) · [OpenZeppelin](https://github.com/OpenZeppelin/openzeppelin-contracts) · [Foundry](https://github.com/foundry-rs/foundry) · [viem](https://viem.sh) · [Vite](https://vite.dev) + [React](https://react.dev)
+
+Built during the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail).
