@@ -70,8 +70,11 @@ The usual fixes are worse in other ways:
 - **Receipts and retries.** The hub's `MarketResolved` event is the receipt. A close that isn't acknowledged within 45 s is sent again, up to 4 times, and the hub ignores duplicates.
 - **A cheap clock.** A slow Cron tick (about every 17 min) is always on. The 10 s tick turns on only near deadlines or while a close waits for its receipt. That cut idle cost from ~120 to ~1.2 lREACT a day.
 - **Standard payouts.** Positions are Gnosis CTF ERC-1155 tokens, so winners redeem with `redeemPositions` the same way as on any CTF market.
-- **Autopilot: rounds with no server.** A second reactive contract opens rolling 2-hour rounds on the real Chainlink ETH/USD feed on Base Sepolia. When a round closes, it takes the next print, asks a maker contract on Unichain to open a new round 0.5% above or below it, and unsubscribes until it needs a price again.
+- **Autopilot: rounds with no server.** A second reactive contract opens rolling rounds (12 hours on testnet, to save fuel) on the real Chainlink ETH/USD feed on Base Sepolia. When a round closes, it takes the next print, asks a maker contract on Unichain to open a new round 0.5% above or below it, and unsubscribes until it needs a price again.
 - **Verify any close in the browser.** Each resolved market links to a page that fetches the original Base log, re-runs the market's rule in JS and checks every field, the hub's receipt and the CTF payout. NO closes get a block-by-block scan for a missed answer.
+- **Reactive Observatory.** One page charts every loop the network ran for Lastcall, from chain data only: close time per market, p50/p99 by day, what the resolver is subscribed to, when the 10 s Cron was on, lREACT burn and runway, and every resolve request with its receipt.
+- **Portfolio.** CTF positions marked at the pool price, queued orders with a countdown and Settle, Sell, and one-click Redeem. Add `?address=0x…` to view any wallet read-only.
+- **Live activity.** Trades, queued, filled and refunded orders, and closes stream onto Overview and every market page. A market's page shows the late order that got refunded next to the close that beat it.
 - **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
 
 ## Screens
@@ -92,6 +95,10 @@ The usual fixes are worse in other ways:
   <tr>
     <td width="50%"><img src="docs/screens/markets.png" alt="Markets"><br><b>Markets.</b> Odds, rule, delay and countdown on every card.</td>
     <td width="50%"><img src="docs/screens/create.png" alt="New market"><br><b>New market.</b> Four steps with a live preview. The delay slider marks the slowest measured close.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screens/observatory.png" alt="Observatory"><br><b>Observatory.</b> 75 loops measured from chain data, network health, what the resolver listens to.</td>
+    <td width="50%"><img src="docs/screens/portfolio.png" alt="Portfolio"><br><b>Portfolio.</b> The benchmark sniper's wallet: 20 closed rounds, 911 tUSD to redeem.</td>
   </tr>
 </table>
 
@@ -207,6 +214,8 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 | [`bots/src/judge.ts`](bots/src/judge.ts) | Generates JUDGE.md from chain data |
 | [`web/`](web/) | Landing page and dashboard (Vite, React, viem). Reads chain data directly, no backend |
 | [`web/src/lib/verify.ts`](web/src/lib/verify.ts) | In-browser re-check of a closed market against Base, Lasna and Unichain |
+| [`web/src/lib/observatory.ts`](web/src/lib/observatory.ts) | Observatory data: resolver logs and balance history on Lasna, loop times from Base and Unichain |
+| [`web/src/lib/activity.ts`](web/src/lib/activity.ts) | Activity feed: one shared poller over hub events in 999-block windows |
 
 ## Limits
 
@@ -214,7 +223,8 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 - A rule reads one field of one event. A ratio, such as a price from AMM reserves, needs a contract that emits the derived value.
 - An answer that lands within 20 s after the deadline can still resolve YES if it reaches Reactive first. Trading has already stopped by then.
 - `topic1 = 0` means "any", so a rule can't filter on a literal zero topic.
-- Every event delivered to a reactive contract costs lREACT. Chainlink ETH/USD prints every few minutes on Base Sepolia, which is most of the resolver's measured ~7 lREACT a day. The Autopilot follows the feed only while it needs a price for that reason.
+- Every event delivered to a reactive contract costs lREACT. On Dec 2 the resolver burned 24.7 lREACT a day: about two thirds went to the 10 s Cron, which runs for the last 20 minutes before each deadline (1,053 ticks that day, mostly for 2-hour Autopilot rounds), and the rest to Chainlink prints and the slow Cron. Autopilot rounds now last 12 hours, one at a time. The Observatory shows the live figure.
+- The resolver never unsubscribes from a source once its markets close. Adding that needs a new resolver, and the hub accepts callbacks from one fixed resolver address, so it would also mean a new hub and new market ids.
 
 ## Built with
 
