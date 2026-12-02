@@ -28,7 +28,7 @@ const left = (to: number, now: number) => {
 const LOOP: { k: "base" | "lasna" | "uni"; t: string; s: string }[] = [
   { k: "lasna", t: "Room for a round", s: "a round closed, or Cron finds a gap" },
   { k: "base", t: "Next Chainlink print", s: "Autopilot listens for one, then stops" },
-  { k: "uni", t: "Maker opens round", s: "200 tUSD, 2 h" },
+  { k: "uni", t: "Maker opens round", s: "200 tUSD of liquidity" },
   { k: "lasna", t: "Resolver closes it", s: "YES on cross, NO at deadline" },
 ];
 

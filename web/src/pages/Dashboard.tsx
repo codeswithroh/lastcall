@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { erc20Abi, formatEther, maxUint256, parseUnits, type Address, type Hex } from "viem";
 import { baseSepolia, unichainSepolia } from "viem/chains";
@@ -16,13 +16,18 @@ import {
   SniperCompare,
   Sparkline,
 } from "../components/viz";
-import { ABI, CHAINS, DEP, addrUrl, connectWallet, deployed, pub, txUrl, walletOn } from "../lib/chain";
+import { ABI, CHAINS, DEP, addrUrl, deployed, pub, txUrl, walletOn } from "../lib/chain";
+import { WalletProvider, useWallet } from "../lib/wallet";
+import { useActivity, useMarketActivity, withMarketEvents } from "../lib/activity";
+import { ActivityFeed } from "../components/activity";
 import { ANSWER_UPDATED, OPS, fetchMarket, resolutionTrail, useHeads, useMarkets, type Market, type ResolutionTrail } from "../lib/markets";
 import { failed, runs, stats } from "../lib/stats";
 import { autopilotDeployed, useAutopilot, useAutopilotIds } from "../lib/autopilot";
 import { RoundsTimeline, roundViews } from "../components/autopilot";
 import AutopilotPage from "./Autopilot";
 import VerifyPage from "./Verify";
+import ReactivePage from "./Reactive";
+import PortfolioPage from "./Portfolio";
 
 /* ================================================================== helpers */
 
@@ -76,38 +81,6 @@ function useFeedPrice(source?: Address, on = true) {
   return p;
 }
 
-/* ================================================================== wallet */
-
-type W = { account: Address | null; tusd?: number; connect: () => Promise<void>; refresh: () => void };
-const Wallet = createContext<W>({ account: null, connect: async () => {}, refresh: () => {} });
-const useWallet = () => useContext(Wallet);
-
-function WalletProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<Address | null>(null);
-  const [tusd, setTusd] = useState<number>();
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    window.ethereum
-      ?.request({ method: "eth_accounts" })
-      .then((a) => setAccount(((a as Address[])[0] as Address) ?? null))
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (!account || !DEP) return;
-    pub.uni
-      .readContract({ address: DEP.unichain.tusd, abi: erc20Abi, functionName: "balanceOf", args: [account] })
-      .then((b) => setTusd(Number(b) / 1e6))
-      .catch(() => {});
-  }, [account, n]);
-  const v: W = {
-    account,
-    tusd,
-    connect: async () => setAccount(await connectWallet()),
-    refresh: () => setN((x) => x + 1),
-  };
-  return <Wallet.Provider value={v}>{children}</Wallet.Provider>;
-}
-
 /* ================================================================== shell */
 
 const NAV = [
@@ -116,9 +89,13 @@ const NAV = [
     { to: "/app/markets", label: "Markets", icon: "markets" },
     { to: "/app/autopilot", label: "Autopilot", icon: "pilot" },
     { to: "/app/race", label: "Race lab", icon: "bolt" },
+    { to: "/app/portfolio", label: "Portfolio", icon: "bag" },
   ] },
   { group: "Build", items: [{ to: "/app/create", label: "New market", icon: "plus" }] },
-  { group: "Verify", items: [{ to: "/app/proof", label: "Proof", icon: "proof" }] },
+  { group: "Verify", items: [
+    { to: "/app/proof", label: "Proof", icon: "proof" },
+    { to: "/app/reactive", label: "Observatory", icon: "radar" },
+  ] },
 ];
 const TITLES: [RegExp, string, string][] = [
   [/^\/app\/?$/, "Overview", "Live state of every market"],
@@ -129,16 +106,26 @@ const TITLES: [RegExp, string, string][] = [
   [/^\/app\/race/, "Race lab", "Fire an answer, time the close"],
   [/^\/app\/create/, "New market", "Pick the answer, open the pool"],
   [/^\/app\/proof/, "Proof", "Every round, on-chain"],
+  [/^\/app\/reactive/, "Observatory", "Every loop Reactive ran for us"],
+  [/^\/app\/portfolio/, "Portfolio", "Positions, orders, payouts"],
 ];
 
-/** Resolver burn measured from its Lasna balance on Dec 1 (Cron ticks plus answer logs). */
-const BURN_PER_DAY = 7;
-
+/** Resolver burn, measured from its Lasna balance now and 6 hours ago. */
 function useFuel() {
-  const [v, set] = useState<number>();
+  const [v, set] = useState<{ bal: number; burn?: number }>();
   useEffect(() => {
     if (!DEP) return;
-    pub.lasna.getBalance({ address: DEP.lasna.resolver }).then((b) => set(Number(formatEther(b)))).catch(() => {});
+    (async () => {
+      const head = await pub.lasna.getBlockNumber();
+      const back = BigInt(Math.round((6 * 3600) / 1.08));
+      const [now, then] = await Promise.all([
+        pub.lasna.getBalance({ address: DEP.lasna.resolver }),
+        pub.lasna.getBalance({ address: DEP.lasna.resolver, blockNumber: head - back }).catch(() => undefined),
+      ]);
+      const bal = Number(formatEther(now));
+      const drop = then !== undefined ? Number(formatEther(then)) - bal : -1;
+      set({ bal, burn: drop > 0 ? (drop / 6) * 24 : undefined });
+    })().catch(() => {});
   }, []);
   return v;
 }
@@ -161,7 +148,7 @@ function Shell() {
   const [, title, sub] = TITLES.find(([r]) => r.test(loc.pathname)) ?? TITLES[0];
   const { markets } = useMarkets(10000);
   const openN = markets?.filter((m) => m.status === "Open").length;
-  const days = fuel !== undefined ? fuel / BURN_PER_DAY : undefined;
+  const days = fuel?.burn ? fuel.bal / fuel.burn : undefined;
 
   useEffect(() => {
     document.body.classList.add("lx-body");
@@ -200,13 +187,13 @@ function Shell() {
             </div>
           </div>
           <div className="fuel-num">
-            {fuel !== undefined ? fuel.toFixed(1) : "…"} <span>lREACT</span>
+            {fuel !== undefined ? fuel.bal.toFixed(1) : "…"} <span>lREACT</span>
           </div>
           <div className="fuel-bar">
             <i style={{ width: `${Math.min(100, ((days ?? 0) / 7) * 100)}%` }} />
           </div>
           <div className="fuel-foot">
-            <span>{days !== undefined ? `~${days.toFixed(1)} days left` : ""}</span>
+            <span>{days !== undefined ? `~${days.toFixed(1)} days left` : fuel ? "topped up, measuring" : ""}</span>
             <a href={addrUrl("lasna", DEP?.lasna.resolver)} target="_blank" rel="noreferrer">
               Reactscan <I n="ne" s={12} />
             </a>
@@ -267,6 +254,8 @@ function Shell() {
             <Route path="race" element={<RaceLab />} />
             <Route path="create" element={<CreateMarket />} />
             <Route path="proof" element={<Proof />} />
+            <Route path="reactive" element={<ReactivePage />} />
+            <Route path="portfolio" element={<PortfolioPage />} />
           </Routes>
         </main>
       </div>
@@ -275,7 +264,7 @@ function Shell() {
         {NAV.flatMap((g) => g.items).map((n) => (
           <NavLink key={n.to} to={n.to} end={"end" in n ? n.end : false} className={({ isActive }) => (isActive ? "on" : "")}>
             <I n={n.icon} s={20} />
-            <span>{n.label.split(" ")[0]}</span>
+            <span>{n.label === "Observatory" ? "Reactive" : n.label.split(" ")[0]}</span>
           </NavLink>
         ))}
       </nav>
@@ -370,6 +359,7 @@ function Overview() {
   const yes = resolved.filter((m) => m.outcome === "YES").length;
   const last = runs[runs.length - 1];
   const loops = runs.map((r) => r.latency!.chainLoopS);
+  const activity = useActivity();
 
   return (
     <div className="page">
@@ -531,6 +521,18 @@ function Overview() {
           </div>
         </section>
       )}
+
+      <section className="card">
+        <div className="card-head">
+          <h3>Live activity</h3>
+          <span className="chip live">
+            <i /> Unichain
+          </span>
+        </div>
+        <div className="feed-2col">
+          <ActivityFeed acts={withMarketEvents(activity.acts, markets)} loading={activity.loading && !markets} max={10} />
+        </div>
+      </section>
     </div>
   );
 }
@@ -859,12 +861,13 @@ function MarketDetail() {
               <LoopTrail legs={trail?.legs ?? [undefined, undefined]} txs={trail?.txs ?? { origin: r.originTxHash !== "0x" + "0".repeat(64) ? r.originTxHash : undefined }} />
               <div className="foot-note">
                 {m.outcome === "YES" ? "The answer on Base matched the rule." : "Deadline passed with no matching answer. Reactive's Cron reported NO."}{" "}
-                <a href={addrUrl("uni", DEP?.unichain.ctf)} target="_blank" rel="noreferrer">
-                  Redeem on the CTF <I n="ne" s={11} />
-                </a>
+                <Link to="/app/portfolio">
+                  Redeem in Portfolio <I n="ne" s={11} />
+                </Link>
               </div>
             </div>
           )}
+          <MarketActivity m={m} />
         </div>
 
         <aside className="card order">
@@ -952,6 +955,20 @@ function MarketDetail() {
           )}
         </aside>
       </section>
+    </div>
+  );
+}
+
+function MarketActivity({ m }: { m: Market }) {
+  const { acts, loading } = useMarketActivity(m.id, m.createdAt, m.status === "Resolved" ? m.resolvedAt : undefined);
+  const refunds = acts.filter((a) => a.kind === "Refunded" && a.reason === 1).length;
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3>Activity</h3>
+        {refunds > 0 ? <span className="chip hotchip">{refunds} late {refunds === 1 ? "order" : "orders"} refunded</span> : <span className="muted">{acts.length || ""}</span>}
+      </div>
+      <ActivityFeed acts={acts} loading={loading} max={12} showMarket={false} empty="No trades yet." />
     </div>
   );
 }

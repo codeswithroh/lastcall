@@ -26,6 +26,10 @@ const P: Record<string, ReactNode> = {
   drop: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />,
   timer: <path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4M10 2h4" />,
   pilot: <path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2" />,
+  radar: <path d="M12 21a9 9 0 1 0-9-9M12 16a4 4 0 1 0-4-4M12 12 4.5 4.5M12 12h.01" />,
+  bag: <path d="M4 8h16v12H4zM9 8V6a3 3 0 0 1 6 0v2M4 13h16" />,
+  pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
 };
 export function I({ n, s = 18, className }: { n: keyof typeof P | string; s?: number; className?: string }) {
   return (

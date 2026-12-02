@@ -201,6 +201,14 @@ export function describeSpec(m: Market, feedLabel: (a: Address) => string) {
   return isPrice ? `${feedLabel(s.source)} ${op} ${thr}` : `${field} ${op} ${thr}`;
 }
 
+/** Readable title for any market, including benchmark rounds whose stored question is raw. */
+export function marketTitle(m: Market) {
+  const bench = (DEP?.base as Record<string, string> | undefined)?.benchFeed;
+  if (bench && m.spec.source.toLowerCase() === bench.toLowerCase())
+    return `Benchmark round: ETH/USD ${OPS[m.spec.op]} $${(Number(m.spec.threshold) / 1e8).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  return m.question;
+}
+
 type Pub = typeof pub.uni | typeof pub.lasna | typeof pub.base;
 const heads = new Map<Pub, { n: bigint; ts: number; at: number }>();
 
