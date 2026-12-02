@@ -36,7 +36,7 @@ export type Observatory = {
   fine: FineSpan[];
   fineOn: boolean;
   burn: { resolver: number; autopilot: number; resolverRecent: number }; // lREACT per day
-  heads: { base?: number; lasna?: number; uni?: number }; // block timestamps
+  heads: { base?: number; lasna?: number; uni?: number }; // seconds between wall clock and the head block, when read
 };
 
 // Log scans take 8 to 11 s each on the public RPC. A client without JSON-RPC batching lets
@@ -149,13 +149,15 @@ function fineSpans(events: ResolverEvent[], from: number, to: number, nowOn: boo
 async function load(): Promise<Observatory> {
   const head = await pub.lasna.getBlock();
   const headTs = Number(head.timestamp);
+  const lag = (blk: { timestamp: bigint }) => Math.max(0, Date.now() / 1000 - Number(blk.timestamp));
+  const lasnaLag = lag(head);
   const blocks = BigInt(Math.ceil((HOURS * 3600) / 1.08));
   const samplesP = balanceSamples(head.number!, headTs, 1.08).catch(() => [] as Sample[]);
   const [{ events, blockSeconds }, fineOn, b, u] = await Promise.all([
     resolverEvents(head.number!, headTs, blocks),
     pub.lasna.readContract({ address: DEP!.lasna.resolver, abi: ABI.resolver, functionName: "fineCron" }).then((x) => x as boolean).catch(() => false),
-    pub.base.getBlock().catch(() => undefined),
-    pub.uni.getBlock().catch(() => undefined),
+    pub.base.getBlock().then(lag).catch(() => undefined),
+    pub.uni.getBlock().then(lag).catch(() => undefined),
   ]);
   const samples = await samplesP;
   const from = headTs - HOURS * 3600;
@@ -169,7 +171,7 @@ async function load(): Promise<Observatory> {
     fine: fineSpans(events.filter((e) => e.ts >= from), from, headTs, fineOn),
     fineOn,
     burn: { resolver: burnPerDay(samples, "resolver"), autopilot: burnPerDay(samples, "autopilot"), resolverRecent: burnPerDay(samples, "resolver", 6) },
-    heads: { base: b ? Number(b.timestamp) : undefined, lasna: headTs, uni: u ? Number(u.timestamp) : undefined },
+    heads: { base: b, lasna: lasnaLag, uni: u },
   };
 }
 
@@ -185,7 +187,7 @@ const store: { data: Observatory | null; at: number; error: string | null; infli
 const SKEY = "lastcall.obs.snapshot";
 try {
   const snap = JSON.parse(localStorage.getItem(SKEY) || "null") as (Observatory & { resolver: string }) | null;
-  if (snap && snap.resolver === DEP?.lasna.resolver && Date.now() / 1000 - snap.to < 1800) store.data = snap;
+  if (snap && snap.resolver === DEP?.lasna.resolver && Date.now() / 1000 - snap.to < 1800) store.data = { ...snap, heads: {} };
 } catch {}
 
 function refresh() {

@@ -424,8 +424,7 @@ function Health({ obs, now, lastLoop, runway }: { obs: Observatory | null; now: 
   const pendingOld = obs?.receipts.filter((r) => r.ackAt === undefined && !r.gaveUp && now - r.firstAt > 180).length ?? 0;
   const rows: { label: string; val: string; ok: boolean | null; c?: string }[] = [
     ...(["base", "lasna", "uni"] as const).map((k) => {
-      const t = obs?.heads[k];
-      const age = t !== undefined ? Math.max(0, now - t) : undefined;
+      const age = obs?.heads[k];
       return { label: CHAINS[k].label, val: age !== undefined ? `block ${Math.round(age)}s old` : "…", ok: age === undefined ? null : age < 120, c: CHAINS[k].color };
     }),
     { label: "Resolver runway", val: runway !== undefined ? `${runway.toFixed(1)} days` : "…", ok: runway === undefined ? null : runway > 2 },
