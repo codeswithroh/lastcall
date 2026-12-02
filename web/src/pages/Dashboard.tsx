@@ -1008,6 +1008,7 @@ function RaceLab() {
       const until = Date.now() + 90_000;
       let lasnaTs: number | undefined;
       while (Date.now() < until) {
+        try {
         if (!lasnaTs) {
           const ls = await pub.lasna.getContractEvents({ address: DEP.lasna.resolver, abi: ABI.resolver, eventName: "ResolveRequested", args: { marketId: BigInt(m.id) }, fromBlock: startLasna });
           if (ls[0]) {
@@ -1025,6 +1026,9 @@ function RaceLab() {
           setElapsed(Date.now() - start);
           setPhase(3);
           return;
+        }
+        } catch {
+          // public RPCs drop the odd request under load; keep polling
         }
         await new Promise((r) => setTimeout(r, 300));
       }
