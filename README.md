@@ -74,6 +74,7 @@ The usual fixes are worse in other ways:
 - **Verify any close in the browser.** Each resolved market links to a page that fetches the original Base log, re-runs the market's rule in JS and checks every field, the hub's receipt and the CTF payout. NO closes get a block-by-block scan for a missed answer.
 - **Reactive Observatory.** One page charts every loop the network ran for Lastcall, from chain data only: close time per market, p50/p99 by day, what the resolver is subscribed to, when the 10 s Cron was on, lREACT burn and runway, and every resolve request with its receipt.
 - **Portfolio.** CTF positions marked at the pool price, queued orders with a countdown and Settle, Sell, and one-click Redeem. Add `?address=0x…` to view any wallet read-only.
+- **Liquidity.** Add or remove liquidity on any market, see your pool share and the 2% fees it earned, and the YES price after every fill.
 - **Live activity.** Trades, queued, filled and refunded orders, and closes stream onto Overview and every market page. A market's page shows the late order that got refunded next to the close that beat it.
 - **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
 
