@@ -29,6 +29,7 @@ export type Act = {
   orderId?: number;
   reason?: number; // 1 answer landed first, 2 deadline, 3 slippage
   executableAt?: number;
+  yesPrice?: number; // 0..1, pool price after a fill
 };
 
 /** Adds opens and closes from market state (createdAt, resolvedAt) so the feed still shows
@@ -64,7 +65,7 @@ function toActs(logs: unknown[], at: Anchor): Act[] {
     };
     switch (l.eventName) {
       case "Trade":
-        out.push({ ...base, kind: "Trade", trader: a.trader as Address, outcome: Number(a.outcome), isBuy: a.isBuy as boolean, amount: Number((a.isBuy ? a.collateralAmount : a.tokenAmount) as bigint) / 1e6 });
+        out.push({ ...base, kind: "Trade", trader: a.trader as Address, outcome: Number(a.outcome), isBuy: a.isBuy as boolean, amount: Number((a.isBuy ? a.collateralAmount : a.tokenAmount) as bigint) / 1e6, yesPrice: Number(a.yesPriceE6 as bigint) / 1e6 });
         break;
       case "OrderQueued":
         out.push({ ...base, kind: "Queued", trader: a.trader as Address, outcome: Number(a.outcome), isBuy: a.isBuy as boolean, amount: Number(a.amount as bigint) / 1e6, orderId: Number(a.orderId as bigint), executableAt: Number(a.executableAt as bigint) });

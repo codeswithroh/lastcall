@@ -21,6 +21,7 @@ export type Market = {
   yesId: bigint;
   noId: bigint;
   conditionId: Hex;
+  pool: { yes: bigint; no: bigint; lpSupply: bigint; feePool: bigint };
 };
 
 type RawMarket = {
@@ -34,6 +35,8 @@ type RawMarket = {
   noId: bigint;
   yesReserve: bigint;
   noReserve: bigint;
+  lpSupply: bigint;
+  feePool: bigint;
   orderDelay: number;
 };
 
@@ -102,6 +105,7 @@ export async function fetchMarket(id: number): Promise<Market> {
     yesId: m.yesId,
     noId: m.noId,
     conditionId: m.conditionId,
+    pool: { yes: m.yesReserve, no: m.noReserve, lpSupply: m.lpSupply, feePool: m.feePool },
   };
 }
 

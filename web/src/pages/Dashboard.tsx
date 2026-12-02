@@ -20,6 +20,7 @@ import { ABI, CHAINS, DEP, addrUrl, deployed, pub, txUrl, walletOn } from "../li
 import { WalletProvider, useWallet } from "../lib/wallet";
 import { useActivity, useMarketActivity, withMarketEvents } from "../lib/activity";
 import { ActivityFeed } from "../components/activity";
+import { LiquidityCard, PriceHistory } from "../components/liquidity";
 import { ANSWER_UPDATED, OPS, fetchMarket, resolutionTrail, useHeads, useMarkets, type Market, type ResolutionTrail } from "../lib/markets";
 import { failed, runs, stats } from "../lib/stats";
 import { autopilotDeployed, useAutopilot, useAutopilotIds } from "../lib/autopilot";
@@ -867,7 +868,6 @@ function MarketDetail() {
               </div>
             </div>
           )}
-          <MarketActivity m={m} />
         </div>
 
         <aside className="card order">
@@ -955,6 +955,11 @@ function MarketDetail() {
           )}
         </aside>
       </section>
+
+      <section className="grid g-8-4">
+        <MarketActivity m={m} />
+        <LiquidityCard m={m} />
+      </section>
     </div>
   );
 }
@@ -962,12 +967,14 @@ function MarketDetail() {
 function MarketActivity({ m }: { m: Market }) {
   const { acts, loading } = useMarketActivity(m.id, m.createdAt, m.status === "Resolved" ? m.resolvedAt : undefined);
   const refunds = acts.filter((a) => a.kind === "Refunded" && a.reason === 1).length;
+  const now = useNow(10000);
   return (
     <div className="card">
       <div className="card-head">
         <h3>Activity</h3>
         {refunds > 0 ? <span className="chip hotchip">{refunds} late {refunds === 1 ? "order" : "orders"} refunded</span> : <span className="muted">{acts.length || ""}</span>}
       </div>
+      <PriceHistory acts={acts} now={now} createdAt={m.createdAt} end={m.resolvedAt || m.deadline} />
       <ActivityFeed acts={acts} loading={loading} max={12} showMarket={false} empty="No trades yet." />
     </div>
   );

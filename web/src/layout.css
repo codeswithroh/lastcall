@@ -3734,3 +3734,114 @@ a.mcard:hover {
     border-bottom: 1px solid var(--k-line);
   }
 }
+
+/* ================================================================ liquidity */
+.lq-pool {
+  display: grid;
+  gap: 8px;
+}
+.lq-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+.lq-bar i {
+  border-radius: 4px;
+  min-width: 4px;
+}
+.lq-bar .y {
+  background: var(--yes);
+}
+.lq-bar .n {
+  background: var(--no);
+}
+.lq-nums {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--k-ink-3);
+}
+.lq-nums b {
+  color: var(--k-ink);
+  font-weight: 500;
+}
+.lq-mine {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.lq-mine div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--k-raise);
+}
+.lq-mine span {
+  font-size: 11px;
+  color: var(--k-ink-3);
+}
+.lq-mine b {
+  font-size: 16px;
+  font-weight: 500;
+}
+.lq-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.lq-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lq-row .amount,
+.lq-row .quick {
+  flex: 1;
+  margin: 0;
+}
+.lq-actions + .toast,
+.lq-pool + .btn {
+  margin-top: 14px;
+}
+.ph {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--k-line);
+}
+.ph-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--k-ink-3);
+  margin-bottom: 6px;
+}
+.ph-head b {
+  color: var(--yes);
+  font-weight: 500;
+}
+.ph-line {
+  fill: none;
+  stroke: var(--yes);
+  stroke-width: 2;
+}
+.ph-dot {
+  fill: var(--yes);
+  stroke: var(--k-card);
+  stroke-width: 1.5;
+}
+.amount.sm > div {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.amount.sm input {
+  font-size: 15px;
+}
+.pf-side.lp {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  font-family: var(--mono);
+  font-weight: 500;
+}

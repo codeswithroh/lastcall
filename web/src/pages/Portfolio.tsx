@@ -9,10 +9,18 @@ import { short, useNow, useWallet } from "../lib/wallet";
 
 type Position = { m: Market; yes: bigint; no: bigint };
 type Order = { id: number; marketId: number; outcome: number; isBuy: boolean; amount: bigint; executableAt: number };
-type Book = { positions: Position[]; orders: Order[]; approved: boolean };
+type Lp = { m: Market; shares: bigint };
+type Book = { positions: Position[]; orders: Order[]; approved: boolean; lps: Lp[] };
 
 const ORDER_SCAN = 300; // most recent orders checked for this wallet
 const t6 = (x: bigint) => Number(x) / 1e6;
+
+/** Value of fraction `f` of a pool: its YES and NO tokens at the pool price (1 or 0 once
+ * resolved) plus its share of collected fees. */
+function lpWorth(m: Market, f: number) {
+  const p = m.status === "Resolved" ? (m.outcome === "YES" ? 1 : 0) : m.yesPrice;
+  return (t6(m.pool.yes) * p + t6(m.pool.no) * (1 - p) + t6(m.pool.feePool)) * f;
+}
 const fmt = (x: number, d = 2) => x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 
 async function loadBook(owner: Address, markets: Market[]): Promise<Book> {
@@ -38,7 +46,15 @@ async function loadBook(owner: Address, markets: Market[]): Promise<Book> {
   const orders = raw
     .filter((r): r is NonNullable<typeof r> => !!r && r.o.state === 1 && r.o.trader.toLowerCase() === owner.toLowerCase())
     .map(({ id, o }) => ({ id, marketId: Number(o.marketId), outcome: o.outcome, isBuy: o.isBuy, amount: o.amount, executableAt: Number(o.committedAt) + (delay.get(Number(o.marketId)) ?? 0) }));
-  return { positions, orders, approved };
+  const lpRaw = await Promise.all(
+    markets.map((m) => (pub.uni.readContract({ address: hub, abi: ABI.hub, functionName: "lpShares", args: [BigInt(m.id), owner] }) as Promise<bigint>).catch(() => 0n)),
+  );
+  const rank = { Open: 0, Closed: 1, Resolved: 2 } as const;
+  const lps = markets
+    .map((m, i) => ({ m, shares: lpRaw[i] }))
+    .filter((l) => l.shares > 0n)
+    .sort((a, b) => rank[a.m.status] - rank[b.m.status] || b.m.id - a.m.id);
+  return { positions, orders, approved, lps };
 }
 
 export default function PortfolioPage() {
@@ -55,6 +71,7 @@ export default function PortfolioPage() {
   const [msg, setMsg] = useState<{ t: string; err?: boolean; tx?: Hex } | null>(null);
   const [look, setLook] = useState("");
   const [all, setAll] = useState(false);
+  const [allLp, setAllLp] = useState(false);
   const now = useNow();
   const marketKey = markets?.map((m) => `${m.id}${m.status}`).join(",");
 
@@ -86,7 +103,8 @@ export default function PortfolioPage() {
       } else open += t6(p.yes) * p.m.yesPrice + t6(p.no) * (1 - p.m.yesPrice);
     }
     const queued = book.orders.filter((o) => o.isBuy).reduce((a, o) => a + t6(o.amount), 0);
-    return { open, redeem, lost, queued };
+    const lp = book.lps.reduce((a, l) => a + lpWorth(l.m, l.m.pool.lpSupply ? Number(l.shares) / Number(l.m.pool.lpSupply) : 0), 0);
+    return { open, redeem, lost, queued, lp };
   }, [book]);
 
   async function send(label: string, fn: (w: Awaited<ReturnType<typeof walletOn>>, me: Address) => Promise<Hex>) {
@@ -184,7 +202,7 @@ export default function PortfolioPage() {
             {sum ? fmt(sum.open) : "…"}
             <small>tUSD</small>
           </div>
-          <div className="kpi-cap">Marked at the pool price</div>
+          <div className="kpi-cap">{sum && sum.lp > 0 ? `Plus ${fmt(sum.lp, 0)} tUSD in ${book!.lps.length} pools` : "Marked at the pool price"}</div>
         </div>
         <div className="kpi">
           <div className="kpi-head">
@@ -301,6 +319,43 @@ export default function PortfolioPage() {
           )}
         </div>
       </section>
+
+      {book && book.lps.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h3>Liquidity you provide</h3>
+            <span className="muted hide-sm">share of each pool, fees included</span>
+          </div>
+          <div className="pf-list">
+            {book.lps.slice(0, allLp ? undefined : 6).map(({ m, shares }) => {
+              const f = m.pool.lpSupply ? Number(shares) / Number(m.pool.lpSupply) : 0;
+              const worth = lpWorth(m, f);
+              return (
+                <div key={m.id} className="pf-row">
+                  <span className="pf-side lp">{(f * 100).toFixed(f < 0.1 ? 1 : 0)}%</span>
+                  <span className="pf-q">
+                    <Link to={`/app/markets/${m.id}`}>
+                      <b>{marketTitle(m)}</b>
+                    </Link>
+                    <em className="mono">
+                      {fmt(t6(m.pool.feePool) * f)} tUSD fees · {m.status === "Resolved" ? `closed ${m.outcome}` : m.status === "Open" ? "open" : "closing"}
+                    </em>
+                  </span>
+                  <span className="pf-val mono">{fmt(worth)}</span>
+                  <Link to={`/app/markets/${m.id}`} className="btn sm">
+                    Manage
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+          {book.lps.length > 6 && (
+            <button className="btn sm pf-more" onClick={() => setAllLp((x) => !x)}>
+              {allLp ? "Show fewer" : `Show all ${book.lps.length}`}
+            </button>
+          )}
+        </section>
+      )}
 
       <section className="card">
         <div className="card-head">
