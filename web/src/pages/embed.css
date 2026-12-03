@@ -1,0 +1,146 @@
+body.em-body {
+  background: transparent;
+}
+.em {
+  display: grid;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--k-card);
+  border: 1px solid var(--k-line-2);
+  color: var(--k-ink);
+  text-decoration: none;
+  font-family: var(--display);
+  align-content: start;
+}
+.em:hover {
+  border-color: var(--accent);
+}
+.em-msg {
+  place-items: center;
+  color: var(--k-ink-3);
+}
+.em-top,
+.em-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.em-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.em-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 500 11.5px var(--mono);
+  background: var(--k-raise-2);
+  color: var(--k-ink-2);
+}
+.em-chip.live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.em-chip.y {
+  background: var(--yes-soft);
+  color: var(--yes);
+}
+.em-chip.n {
+  background: var(--no-soft);
+  color: var(--no);
+}
+.em-q {
+  font-size: 15.5px;
+  line-height: 1.3;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.em-bar {
+  display: flex;
+  gap: 4px;
+  height: 38px;
+}
+.em-bar span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: flex-grow 0.6s ease;
+}
+.em-bar em {
+  font: 500 13px var(--mono);
+  font-style: normal;
+}
+.em-bar .y {
+  background: var(--yes-soft);
+  color: var(--yes);
+}
+.em-bar .n {
+  background: var(--no-soft);
+  color: var(--no);
+}
+.em-foot {
+  font-size: 11.5px;
+  color: var(--k-ink-3);
+}
+.em-foot > span:last-child {
+  color: var(--accent);
+  font-weight: 500;
+}
+.em-foot .d {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-radius: 50%;
+}
+.d.b {
+  background: var(--c-base);
+}
+.d.r {
+  background: var(--c-reactive);
+}
+.d.u {
+  background: var(--c-uni);
+  margin-right: 6px !important;
+}
+.em-skel {
+  height: 16px;
+  border-radius: 8px;
+  background: var(--k-raise-2);
+  animation: em-pulse 1.2s ease-in-out infinite alternate;
+}
+.em-skel.short {
+  width: 60%;
+}
+.em-skel.bar {
+  height: 38px;
+}
+@keyframes em-pulse {
+  to {
+    opacity: 0.5;
+  }
+}

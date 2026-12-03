@@ -30,6 +30,7 @@ import VerifyPage from "./Verify";
 import ReactivePage from "./Reactive";
 import PortfolioPage from "./Portfolio";
 import ReplayPage from "./Replay";
+import DocsPage from "./Docs";
 
 /* ================================================================== helpers */
 
@@ -93,7 +94,10 @@ const NAV = [
     { to: "/app/race", label: "Race lab", icon: "bolt" },
     { to: "/app/portfolio", label: "Portfolio", icon: "bag" },
   ] },
-  { group: "Build", items: [{ to: "/app/create", label: "New market", icon: "plus" }] },
+  { group: "Build", items: [
+    { to: "/app/create", label: "New market", icon: "plus" },
+    { to: "/app/docs", label: "Docs", icon: "book" },
+  ] },
   { group: "Verify", items: [
     { to: "/app/proof", label: "Proof", icon: "proof" },
     { to: "/app/replay", label: "Replay", icon: "play" },
@@ -111,6 +115,7 @@ const TITLES: [RegExp, string, string][] = [
   [/^\/app\/proof/, "Proof", "Every round, on-chain"],
   [/^\/app\/reactive/, "Observatory", "Every loop Reactive ran for us"],
   [/^\/app\/portfolio/, "Portfolio", "Positions, orders, payouts"],
+  [/^\/app\/docs/, "Docs", "SDK, MCP, embeds, contracts"],
   [/^\/app\/replay\/\d+/, "Replay", "One close, block by block"],
   [/^\/app\/replay/, "Replay", "Pick a close to watch"],
 ];
@@ -154,6 +159,10 @@ function Shell() {
   const { markets } = useMarkets(10000);
   const openN = markets?.filter((m) => m.status === "Open").length;
   const days = fuel?.burn ? fuel.bal / fuel.burn : undefined;
+
+  useEffect(() => {
+    document.querySelector(".d-tabbar a.on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [loc.pathname]);
 
   useEffect(() => {
     document.body.classList.add("lx-body");
@@ -262,6 +271,7 @@ function Shell() {
             <Route path="reactive" element={<ReactivePage />} />
             <Route path="portfolio" element={<PortfolioPage />} />
             <Route path="replay" element={<ReplayPage />} />
+            <Route path="docs" element={<DocsPage />} />
             <Route path="replay/:id" element={<ReplayPage />} />
           </Routes>
         </main>
@@ -967,8 +977,38 @@ function MarketDetail() {
 
       <section className="grid g-8-4">
         <MarketActivity m={m} />
-        <LiquidityCard m={m} />
+        <div className="stack">
+          <LiquidityCard m={m} />
+          <EmbedCard id={m.id} />
+        </div>
       </section>
+    </div>
+  );
+}
+
+function EmbedCard({ id }: { id: number }) {
+  const [copied, setCopied] = useState(false);
+  const code = `<iframe src="https://lastcall-pink.vercel.app/embed/${id}" width="380" height="200" style="border:0;border-radius:16px" title="Lastcall market #${id}"></iframe>`;
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3>Embed</h3>
+        <a className="link-sm" href={`/embed/${id}`} target="_blank" rel="noreferrer">
+          Preview <I n="ne" s={12} />
+        </a>
+      </div>
+      <pre className="embed-code mono">{code}</pre>
+      <button
+        className="btn sm block"
+        onClick={() =>
+          navigator.clipboard?.writeText(code).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1200);
+          })
+        }
+      >
+        <I n={copied ? "check" : "copy"} s={14} /> {copied ? "Copied" : "Copy snippet"}
+      </button>
     </div>
   );
 }
