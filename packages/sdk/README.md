@@ -7,7 +7,7 @@ TypeScript client for [Lastcall](https://lastcall-pink.vercel.app) markets on Un
 Not on npm. Install from GitHub:
 
 ```bash
-pnpm add "github:codeswithroh/lastcall#main&path:packages/sdk" viem
+pnpm add "github:codeswithroh/lastcall#main&path:/packages/sdk" viem
 ```
 
 or clone and link it:
