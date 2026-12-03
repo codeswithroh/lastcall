@@ -184,8 +184,7 @@ export async function loadReplay(id: number, step: (s: string) => void = () => {
 }
 
 /** Block marks for each lane. Base (2 s) and Unichain (1 s) have fixed block times; Lasna's
- * blocks are read so the numbers on screen are real. Lanes without an anchor are estimated
- * from the current head. */
+ * is calibrated from one block read. Lanes without an anchor are estimated from the head. */
 async function blockTicks(start: number, end: number, anchors: Partial<Record<ChainKey, { n: number; ts: number }>>): Promise<Tick[]> {
   const out: Tick[] = [];
   for (const lane of ["base", "uni"] as const) {
@@ -203,11 +202,14 @@ async function blockTicks(start: number, end: number, anchors: Partial<Record<Ch
   }
   const la = anchors.lasna;
   if (la) {
-    const before = Math.ceil((la.ts - start) / BLOCK_S.lasna) + 2;
-    const after = Math.ceil((end - la.ts) / BLOCK_S.lasna) + 2;
-    const nums = Array.from({ length: Math.min(160, before + after) }, (_, i) => la.n - before + i);
-    const blks = await Promise.all(nums.map((n) => pub.lasna.getBlock({ blockNumber: BigInt(n) }).catch(() => undefined)));
-    for (const b of blks) if (b && Number(b.timestamp) >= start && Number(b.timestamp) <= end) out.push({ lane: "lasna", block: Number(b.number), ts: Number(b.timestamp) });
+    // One read calibrates Lasna's block time around the anchor; tick numbers are interpolated
+    // from it. Event blocks on the lanes come from the logs themselves.
+    const back = Math.ceil((la.ts - start) / BLOCK_S.lasna) + 4;
+    const ref = await pub.lasna.getBlock({ blockNumber: BigInt(Math.max(0, la.n - back)) }).catch(() => undefined);
+    const rate = ref && la.n > Number(ref.number) && la.ts > Number(ref.timestamp) ? (la.ts - Number(ref.timestamp)) / (la.n - Number(ref.number)) : BLOCK_S.lasna;
+    const first = la.n + Math.ceil((start - la.ts) / rate);
+    const last = la.n + Math.floor((end - la.ts) / rate);
+    for (let n = first; n <= last; n++) out.push({ lane: "lasna", block: n, ts: la.ts + (n - la.n) * rate });
   }
   return out;
 }
