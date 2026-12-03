@@ -1,6 +1,6 @@
 import { toHex, type Hex } from "viem";
 import { ABI, DEP, pub } from "./chain";
-import { ANSWER_UPDATED, OPS, findNear, type Market } from "./markets";
+import { ANSWER_UPDATED, OPS, findLasnaRequest, findNear, type Market } from "./markets";
 
 /** Re-checks a closed market in the browser against the original chain data. Nothing here
  * trusts the app or the resolver: every value is read from Base, Lasna or Unichain RPCs. */
@@ -69,7 +69,7 @@ async function hubResolved(m: Market, wantOrigin: bigint): Promise<{ check: Chec
 }
 
 async function reactiveReq(m: Market) {
-  const ev = await findNear(pub.lasna, DEP!.lasna.resolver, ABI.resolver as typeof ABI.hub, "ResolveRequested", { marketId: BigInt(m.id) }, m.resolvedAt, 1.076).catch(() => undefined);
+  const ev = await findLasnaRequest(m.id, m.resolvedAt).catch(() => undefined);
   const outcome = (ev as unknown as { args?: { outcome?: number } } | undefined)?.args?.outcome;
   return { tx: ev?.transactionHash, outcome: outcome === undefined ? undefined : Number(outcome) };
 }

@@ -29,6 +29,7 @@ import AutopilotPage from "./Autopilot";
 import VerifyPage from "./Verify";
 import ReactivePage from "./Reactive";
 import PortfolioPage from "./Portfolio";
+import ReplayPage from "./Replay";
 
 /* ================================================================== helpers */
 
@@ -95,6 +96,7 @@ const NAV = [
   { group: "Build", items: [{ to: "/app/create", label: "New market", icon: "plus" }] },
   { group: "Verify", items: [
     { to: "/app/proof", label: "Proof", icon: "proof" },
+    { to: "/app/replay", label: "Replay", icon: "play" },
     { to: "/app/reactive", label: "Observatory", icon: "radar" },
   ] },
 ];
@@ -109,6 +111,8 @@ const TITLES: [RegExp, string, string][] = [
   [/^\/app\/proof/, "Proof", "Every round, on-chain"],
   [/^\/app\/reactive/, "Observatory", "Every loop Reactive ran for us"],
   [/^\/app\/portfolio/, "Portfolio", "Positions, orders, payouts"],
+  [/^\/app\/replay\/\d+/, "Replay", "One close, block by block"],
+  [/^\/app\/replay/, "Replay", "Pick a close to watch"],
 ];
 
 /** Resolver burn, measured from its Lasna balance now and 6 hours ago. */
@@ -257,6 +261,8 @@ function Shell() {
             <Route path="proof" element={<Proof />} />
             <Route path="reactive" element={<ReactivePage />} />
             <Route path="portfolio" element={<PortfolioPage />} />
+            <Route path="replay" element={<ReplayPage />} />
+            <Route path="replay/:id" element={<ReplayPage />} />
           </Routes>
         </main>
       </div>
@@ -854,6 +860,9 @@ function MarketDetail() {
                 <h3>How it closed</h3>
                 <span className="ap-head-chips">
                   <span className={`chip ${m.outcome === "YES" ? "yes" : "no"}`}>{m.outcome}</span>
+                  <Link to={`/app/replay/${m.id}`} className="btn sm">
+                    <I n="play" s={14} /> Replay
+                  </Link>
                   <Link to={`/app/markets/${m.id}/verify`} className="btn sm">
                     <I n="proof" s={14} /> Verify
                   </Link>
@@ -1537,6 +1546,7 @@ function Proof() {
                   <th>Loop</th>
                   <th>Sniper</th>
                   <th className="r">LP loss</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -1568,12 +1578,17 @@ function Proof() {
                       <span className={`chip ${r.snipe?.outcome === "filled" ? "no" : "yes"}`}>{r.snipe?.outcome}</span>
                     </td>
                     <td className={`r mono ${r.snipe?.lpLoss ? "neg" : "muted"}`}>{r.snipe?.lpLoss ? `−${(r.snipe.lpLoss / 1e6).toFixed(2)}` : "0.00"}</td>
+                    <td>
+                      <Link to={`/app/replay/${r.marketId}`} className="icon-btn" title="Replay this round" aria-label={`Replay market ${r.marketId}`}>
+                        <I n="play" s={13} />
+                      </Link>
+                    </td>
                   </tr>
                 ))}
                 {failed.map((r, i) => (
                   <tr key={`f${i}`}>
                     <td>{r.round}</td>
-                    <td colSpan={8} className="muted">
+                    <td colSpan={9} className="muted">
                       failed: {r.error}
                     </td>
                   </tr>

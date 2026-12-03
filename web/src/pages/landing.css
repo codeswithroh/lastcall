@@ -977,6 +977,13 @@ body.lx-body {
   margin-left: auto;
   transition: background 0.25s, color 0.25s;
 }
+.lx-pct a.lx-replay {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lx-pct a + a {
+  margin-left: 0;
+}
 .lx-pct a:hover {
   background: var(--k-ink);
   color: var(--k-bg);

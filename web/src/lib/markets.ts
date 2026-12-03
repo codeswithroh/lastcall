@@ -234,12 +234,36 @@ export async function findNear(client: Pub, address: Address, abi: typeof ABI.hu
   return undefined;
 }
 
+/** Lasna block times drift from 1.076 s over days, so walk to the right block before reading
+ * logs (Lasna allows 30,000-block log ranges). */
+export async function findLasnaRequest(id: number, ts: number) {
+  const head = await pub.lasna.getBlock();
+  let n = Number(head.number) - Math.round((Number(head.timestamp) - ts) / 1.076);
+  for (let i = 0; i < 3; i++) {
+    const b = await pub.lasna.getBlock({ blockNumber: BigInt(Math.max(0, n)) });
+    const off = ts - Number(b.timestamp);
+    if (Math.abs(off) < 30) break;
+    n += Math.round(off / 1.076);
+  }
+  const top = Math.min(Number(head.number), n + 600);
+  const logs = await pub.lasna.getContractEvents({
+    address: DEP!.lasna.resolver,
+    abi: ABI.resolver,
+    eventName: "ResolveRequested",
+    args: { marketId: BigInt(id) },
+    fromBlock: BigInt(Math.max(0, n - 2400)),
+    toBlock: BigInt(top),
+  } as never);
+  const list = logs as unknown as { transactionHash: Hex; blockNumber: bigint; args: { outcome: number; attempt: number } }[];
+  return list[list.length - 1];
+}
+
 export type ResolutionTrail = { txs: { origin?: string; reactive?: string; callback?: string }; legs: [number | undefined, number | undefined] };
 
 export async function resolutionTrail(m: Market): Promise<ResolutionTrail | undefined> {
   if (!DEP || m.status !== "Resolved") return undefined;
   const cb = await findNear(pub.uni, DEP.unichain.hub, ABI.hub, "MarketResolved", { marketId: BigInt(m.id) }, m.resolvedAt);
-  const rq = await findNear(pub.lasna, DEP.lasna.resolver, ABI.resolver as typeof ABI.hub, "ResolveRequested", { marketId: BigInt(m.id) }, m.resolvedAt, 1.076);
+  const rq = await findLasnaRequest(m.id, m.resolvedAt).catch(() => undefined);
   const zero = "0x" + "0".repeat(64);
   const origin = m.resolution && m.resolution.originTxHash !== zero ? m.resolution.originTxHash : undefined;
   const [ob, lb, ub] = await Promise.all([

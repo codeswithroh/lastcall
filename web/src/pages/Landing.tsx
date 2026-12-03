@@ -7,6 +7,8 @@ import { DEP, pub, txUrl } from "../lib/chain";
 import { autopilotDeployed, useAutopilot } from "../lib/autopilot";
 import "./landing.css";
 
+const REPLAY_ID = runs.find((r) => r.snipe?.outcome === "refunded")?.marketId ?? 12;
+
 const REPO = "https://github.com/codeswithroh/lastcall";
 const JUDGE = `${REPO}/blob/main/JUDGE.md`;
 
@@ -637,6 +639,9 @@ export default function Landing() {
           <span>
             <em>failed</em> {stats.failed}
           </span>
+          <Link to={`/app/replay/${REPLAY_ID}`} className="lx-replay">
+            Replay a snipe, block by block <Arrow />
+          </Link>
           <a href={JUDGE} target="_blank" rel="noreferrer">
             Full table with every tx <Arrow />
           </a>
@@ -704,7 +709,7 @@ function AutopilotSection() {
       <SectionHead n="03" label="Autopilot" />
       <h2 className="lx-h2">
         Rounds open and close themselves. No server.{" "}
-        <span className="dim">When a round closes, Lasna takes the next Chainlink ETH/USD print on Base and opens a new 2-hour round on Unichain.</span>
+        <span className="dim">When a round closes, Lasna takes the next Chainlink ETH/USD print on Base and opens a new 12-hour round on Unichain.</span>
       </h2>
       <div className="lx-auto">
         <div>

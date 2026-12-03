@@ -30,6 +30,8 @@ const P: Record<string, ReactNode> = {
   bag: <path d="M4 8h16v12H4zM9 8V6a3 3 0 0 1 6 0v2M4 13h16" />,
   pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
+  play: <path d="M7 4.5v15l12-7.5z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
 };
 export function I({ n, s = 18, className }: { n: keyof typeof P | string; s?: number; className?: string }) {
   return (
