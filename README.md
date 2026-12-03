@@ -11,78 +11,69 @@
   <img src="https://img.shields.io/badge/track-Every_Second_Counts-1c1e1c?style=flat-square" alt="Track">
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/live_loops-40%2F40-4ade80?style=flat-square" alt="40 of 40 live loops"></a>
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
+  <a href="#deployed-contracts"><img src="https://img.shields.io/badge/Sourcify-7%2F7_verified-4ade80?style=flat-square" alt="7 of 7 contracts verified on Sourcify"></a>
   <a href="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml"><img src="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-65_passing-4ade80?style=flat-square" alt="65 tests passing">
-  <a href="packages/sdk"><img src="https://img.shields.io/badge/SDK_+_MCP-TypeScript-8b6cff?style=flat-square" alt="SDK and MCP server"></a>
-  <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a4a8a5?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
   <a href="https://lastcall-pink.vercel.app"><b>Live app</b></a> •
-  <a href="#the-problem">Problem</a> •
-  <a href="#key-features">Features</a> •
+  <a href="https://youtu.be/ngpz7lxhNdI"><b>Video (2:18)</b></a> •
+  <a href="#check-it-in-two-minutes">Check it in two minutes</a> •
+  <a href="#for-judges">For judges</a> •
   <a href="#how-it-works">How it works</a> •
-  <a href="#proof">Proof</a> •
-  <a href="#try-it-in-two-minutes">Try it</a> •
-  <a href="#build-on-it">SDK & MCP</a> •
-  <a href="#run-it-locally">Run locally</a> •
-  <a href="#repository">Repository</a> •
-  <a href="#license">License</a>
+  <a href="#proof">Proof</a>
 </p>
 
 <p align="center">
   <a href="https://lastcall-pink.vercel.app"><img src="docs/screens/hero.gif" alt="Lastcall landing page" width="100%"></a>
 </p>
 
-A Lastcall market resolves on an event that already happens on-chain, like a Chainlink price print, a governor vote or a vault deposit.
+**The problem:** a prediction market stays open after its answer is already on-chain. A bot reads the answer, buys the winning side at the old price, and the liquidity providers pay for it.
 
-1. A Reactive contract on **Lasna** watches that event on **Base Sepolia**.
-2. When the event fires, one callback stops trading on **Unichain Sepolia** and reports the payout to the **Gnosis Conditional Tokens Framework**, the CTF that Polymarket settles on.
-3. Nothing off-chain is involved: no keeper bot and no admin key.
+**Lastcall's fix:** a Reactive contract closes the market about 2 seconds after the answer lands, and every order waits 5 seconds before it fills. An order placed after the answer is refunded instead of paid.
 
-Every order waits a few seconds before it fills, and is refunded if the answer arrives first. On Omni's ~1 s blocks the whole loop takes about 2 s, so a 5 s wait is enough to stop a bot that trades after the answer, and short enough that honest traders barely notice.
+We ran the same sniper bot against both kinds of market on testnet:
 
-## The problem
-
-A prediction market stays open after its answer already exists somewhere on-chain. Whoever sees the answer first buys the winning side at the old price, and the pool's LPs pay for it.
-
-We measured this with one sniper bot running against both kinds of market:
-
-| | Instant market | Lastcall market (5 s delay) |
+| | Instant market | Lastcall market |
 |---|---|---|
 | Sniper buys the winning side right after the answer | 20/20 filled | **20/20 refunded** |
 | Taken from LPs | **822.41 tUSD** | **0.00 tUSD** |
+| Answer on Base → market closed on Unichain | | **p50 2 s, p99 3 s** |
 
-The usual fixes are worse in other ways:
+No keeper bot, no server, no admin key. The answer is a Chainlink `AnswerUpdated` log on Base Sepolia, the decision runs in `react()` on Reactive Lasna, and the close lands on Unichain Sepolia, where payouts go through Gnosis Conditional Tokens, the same contracts Polymarket settles on.
 
-| Approach | What goes wrong |
+## Check it in two minutes
+
+No install. You need a browser wallet with a little Base Sepolia ETH.
+
+1. Open **[lastcall-pink.vercel.app/app/race](https://lastcall-pink.vercel.app/app/race)** and connect.
+2. Pick a market and press **Push the price across**. The clock starts when your Base transaction lands.
+3. Watch three nodes light up: answer on Base, `react()` on Lasna, market closed on Unichain. Each links to its transaction.
+4. Open the closed market and press **Verify**: the page fetches the original Base log, re-runs the rule in your browser and checks the hub receipt and the CTF payout.
+
+No wallet? [JUDGE.md](JUDGE.md) lists all 40 benchmark loops, three transactions each, generated from chain data.
+
+## For judges
+
+| Criterion | Where to look |
 |---|---|
-| Optimistic oracle | Hours to days before payout. The market sits open or frozen meanwhile |
-| Resolver bot | A server to keep alive, and one key that can settle every market |
-| Bridge or messaging | Someone still has to notice the event and send the message |
-| **Reactive (Lastcall)** | Subscribes to the event, checks the rule in `react()`, closes the market in one callback |
+| **Execution** | One loop: [Base answer](https://sepolia.basescan.org/tx/0xc54c3193d5277b93c638a6b475cd4bc19aba3b28be6a1740f09dd9f681c1a9a6) → [`react()` on Lasna](https://lasna.reactscan.net/tx/0x4525570f4a0fd120c43b73e6cce420c206a33b75255eb6b5953d80de59fbffab) → [`resolve()` on Unichain](https://sepolia.uniscan.xyz/tx/0x7fadd3d046b3ae1826a65ff5445d2ea19ec6de03c73f7bb3c051acd09e80126c), with the sniper's order [refunded](https://sepolia.uniscan.xyz/tx/0x5d3498f6c283b3eb191a8596eb5b0c6d3ce71dfb23f2e2d112fff55e6988143b). All 40 in [JUDGE.md](JUDGE.md). 7/7 contracts verified on Sourcify. |
+| **Integration** | The reactive contract decides the outcome. [`LastcallResolver`](contracts/src/reactive/LastcallResolver.sol) subscribes at runtime from inside `react()` when a market opens, evaluates each market's rule on the log, resolves NO by Cron at the deadline, and resends any close that gets no receipt in 45 s. Remove it and nothing closes. |
+| **Usefulness** | Last-second sniping drains LPs on every on-chain-resolved market. Measured: 822.41 tUSD lost on instant markets vs 0.00 on Lastcall, same bot, 20 rounds each. |
+| **Craft** | 44 contract tests incl. fuzzing and invariants over 25,600 random calls; CI runs them with a gas snapshot and Slither. The live app reads chain data only, no backend. [Limits](#limits) are stated. |
 
 ## Key features
 
-- **Any on-chain event is an answer.** A market names a chain, a contract, an event, one field (a topic or a data word), a comparison and a threshold. Chainlink's `AnswerUpdated` works as-is.
+- **Any on-chain event is an answer.** A market names a chain, a contract, an event, one field, a comparison and a threshold. Chainlink's `AnswerUpdated` works as-is.
 - **Runtime subscriptions.** When a market opens, the resolver calls `SYSTEM.subscribe()` from inside `react()`. Markets on the same event share one subscription.
 - **Anti-sniping order delay.** Buys and sells queue for `orderDelay` seconds. If the answer lands first, the order is refunded. Matured orders settle in FIFO order on the next trade.
 - **Deadlines without a bot.** Reactive's own Cron resolves NO after the deadline plus 20 s.
 - **Receipts and retries.** The hub's `MarketResolved` event is the receipt. A close that isn't acknowledged within 45 s is sent again, up to 4 times, and the hub ignores duplicates.
 - **A cheap clock.** A slow Cron tick (about every 17 min) is always on. The 10 s tick turns on only near deadlines or while a close waits for its receipt. That cut idle cost from ~120 to ~1.2 lREACT a day.
-- **Standard payouts.** Positions are Gnosis CTF ERC-1155 tokens, so winners redeem with `redeemPositions` the same way as on any CTF market.
-- **Autopilot: rounds with no server.** A second reactive contract opens rolling rounds (12 hours on testnet, to save fuel) on the real Chainlink ETH/USD feed on Base Sepolia. When a round closes, it takes the next print, asks a maker contract on Unichain to open a new round 0.5% above or below it, and unsubscribes until it needs a price again.
-- **Verify any close in the browser.** Each resolved market links to a page that fetches the original Base log, re-runs the market's rule in JS and checks every field, the hub's receipt and the CTF payout. NO closes get a block-by-block scan for a missed answer.
-- **Reactive Observatory.** One page charts every loop the network ran for Lastcall, from chain data only: close time per market, p50/p99 by day, what the resolver is subscribed to, when the 10 s Cron was on, lREACT burn and runway, and every resolve request with its receipt.
-- **Portfolio.** CTF positions marked at the pool price, queued orders with a countdown and Settle, Sell, and one-click Redeem. Add `?address=0x…` to view any wallet read-only.
-- **Liquidity.** Add or remove liquidity on any market, see your pool share and the 2% fees it earned, and the YES price after every fill.
-- **Live activity.** Trades, queued, filled and refunded orders, and closes stream onto Overview and every market page. A market's page shows the late order that got refunded next to the close that beat it.
-- **Replay theater.** Any closed market plays back block by block on three lanes (Base, Lasna, Unichain), from chain data: the answer log, `react()`, the callback, and the sniper's order arriving and getting refunded. Play, 0.25×, scrub, and share a link to one moment.
-- **SDK.** [`@lastcall/sdk`](packages/sdk) wraps the hub in a typed viem client: list, quote, buy, sell, settle, redeem, open markets with `priceAbove(feed, 4000)` or `eventSeen(contract, "ProposalExecuted(uint256)")`, stream events, and `explainResolution(id)`.
-- **MCP server.** [`lastcall-mcp`](packages/mcp) lets an AI agent list markets, quote, and verify any close. With a testnet key it can also open markets and trade, capped per call.
-- **Embeds.** `/embed/:id` is a live market card for any page. Every market shows its snippet.
-- **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
+- **Standard payouts.** Positions are Gnosis CTF ERC-1155 tokens, so winners redeem with `redeemPositions` like on any CTF market.
+
+The app is built around checking those claims: **Race lab** times a close live, **Verify** re-checks any close from raw chain data, **Replay** plays one back block by block on three lanes, **Proof** lists all 40 benchmark rounds, and **Observatory** charts every loop the network ran for Lastcall. **Autopilot**, a second reactive contract, keeps rolling ETH/USD rounds open on the real Chainlink feed with no server.
 
 ## Screens
 
@@ -174,16 +165,9 @@ An earlier deployment (v1, 42 rounds, 863.53 vs 0.00 tUSD) is kept in [`results/
 | AutopilotMaker (callback, seeds rounds) | Unichain Sepolia | [`0x773E…6D2F`](https://sepolia.uniscan.xyz/address/0x773Ece73f55aE23a0789cD0BE432f9Cd84146D2F) |
 | Chainlink ETH/USD aggregator (real) | Base Sepolia | [`0xa24A…e7a3`](https://sepolia.basescan.org/address/0xa24A68DD788e1D7eb4CA517765CFb2b7e217e7a3) |
 
-## Try it in two minutes
+All seven Lastcall contracts (everything above except the Chainlink aggregator) are verified on [Sourcify](https://sourcify.dev) (exact match).
 
-No install needed. You need a browser wallet with a little Base Sepolia ETH.
-
-1. Open **[lastcall-pink.vercel.app/app/race](https://lastcall-pink.vercel.app/app/race)** and connect your wallet.
-2. Pick a market and press **Push the price across**. The clock starts when your Base transaction lands.
-3. Watch the three nodes light up: answer on Base, `react()` on Lasna, market closed on Unichain. Each leg links to its transaction.
-4. To trade, open any market. Your first order claims 1,000 tUSD from the faucet, and the ticket shows the 5 s delay before it fills.
-
-## Build on it
+## Extras: SDK, MCP server, embeds
 
 **SDK** ([packages/sdk](packages/sdk)). Not on npm; install from GitHub:
 
