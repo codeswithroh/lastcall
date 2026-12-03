@@ -10,3 +10,4 @@ IDEA.md
 .env*
 !.env.example
 ops/
+!packages/sdk/dist/

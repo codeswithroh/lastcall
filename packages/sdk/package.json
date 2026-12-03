@@ -21,8 +21,7 @@
     "abi": "bun scripts/abi.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "bun test",
-    "prepare": "tsc -p tsconfig.build.json"
+    "test": "bun test"
   },
   "peerDependencies": {
     "viem": "^2"
