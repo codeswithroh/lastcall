@@ -77,7 +77,7 @@ export default function DocsPage() {
               packages/sdk <I n="ne" s={12} />
             </a>
           </div>
-          <Code>{`pnpm add "github:codeswithroh/lastcall#main&path:packages/sdk" viem`}</Code>
+          <Code>{`pnpm add "github:codeswithroh/lastcall#main&path:/packages/sdk" viem`}</Code>
           <Code>{`import { createLastcall, priceAbove, TESTNET } from "@lastcall/sdk";
 
 const lc = createLastcall({ wallet }); // wallet optional for reads

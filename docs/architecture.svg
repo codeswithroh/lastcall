@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#a4a8a5"/>
+    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#ff5a1f"/>
+    </marker>
+    <style>
+      .t { fill: #eceeec; font-size: 15px; font-weight: 600; }
+      .s { fill: #a4a8a5; font-size: 12.5px; }
+      .m { fill: #6b706c; font-size: 11.5px; font-family: "JetBrains Mono", Menlo, monospace; }
+      .h { font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+      .box { fill: #1c1e1c; stroke: #333633; stroke-width: 1; }
+      .l { stroke: #a4a8a5; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+      .lo { stroke: #ff5a1f; stroke-width: 2; fill: none; marker-end: url(#ao); }
+      .lab { fill: #a4a8a5; font-size: 12px; }
+      .labo { fill: #ff8a5c; font-size: 12px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect width="1200" height="600" rx="20" fill="#0d0e0d"/>
+
+  <!-- columns -->
+  <rect x="24" y="24" width="352" height="400" rx="16" fill="#151615" stroke="#3b7bff" stroke-opacity=".35"/>
+  <rect x="424" y="24" width="352" height="400" rx="16" fill="#151615" stroke="#8b6cff" stroke-opacity=".35"/>
+  <rect x="824" y="24" width="352" height="400" rx="16" fill="#151615" stroke="#ff4fae" stroke-opacity=".35"/>
+  <circle cx="50" cy="52" r="5" fill="#3b7bff"/><text x="64" y="57" class="h" fill="#3b7bff">BASE SEPOLIA · ORIGIN</text>
+  <circle cx="450" cy="52" r="5" fill="#8b6cff"/><text x="464" y="57" class="h" fill="#8b6cff">REACTIVE LASNA</text>
+  <circle cx="850" cy="52" r="5" fill="#ff4fae"/><text x="864" y="57" class="h" fill="#ff4fae">UNICHAIN SEPOLIA · MARKETS</text>
+
+  <!-- Base -->
+  <rect x="48" y="84" width="304" height="76" rx="12" class="box"/>
+  <text x="66" y="112" class="t">Chainlink ETH/USD</text>
+  <text x="66" y="134" class="s">AnswerUpdated(int256 price, …)</text>
+  <text x="66" y="150" class="m">0xa24A…7e7a3</text>
+  <rect x="48" y="176" width="304" height="76" rx="12" class="box"/>
+  <text x="66" y="204" class="t">DemoFeed / BenchFeed</text>
+  <text x="66" y="226" class="s">Same event, moved by Race lab and the benchmark</text>
+  <rect x="48" y="268" width="304" height="76" rx="12" class="box" stroke-dasharray="4 4"/>
+  <text x="66" y="296" class="t">Any contract</text>
+  <text x="66" y="318" class="s">A governor, a vault, a bridge: one field of one event</text>
+  <text x="48" y="392" class="s">The answer already exists here as a log.</text>
+
+  <!-- Lasna -->
+  <rect x="448" y="84" width="304" height="164" rx="12" class="box" stroke="#8b6cff" stroke-opacity=".6"/>
+  <text x="466" y="112" class="t">LastcallResolver</text>
+  <text x="466" y="136" class="s">· subscribes per market, from react()</text>
+  <text x="466" y="156" class="s">· runs the rule on every delivered log</text>
+  <text x="466" y="176" class="s">· Cron: NO after deadline + 20 s</text>
+  <text x="466" y="196" class="s">· resends a close with no receipt (45 s)</text>
+  <text x="466" y="216" class="s">· 10 s Cron only near deadlines</text>
+  <text x="466" y="236" class="m">0xe7EB…2504B</text>
+  <rect x="448" y="268" width="304" height="76" rx="12" class="box"/>
+  <text x="466" y="296" class="t">LastcallAutopilot</text>
+  <text x="466" y="318" class="s">Takes the next Chainlink print, opens a round</text>
+  <text x="448" y="392" class="s">No server, no keeper, no admin key.</text>
+
+  <!-- Unichain -->
+  <rect x="848" y="84" width="304" height="164" rx="12" class="box" stroke="#ff4fae" stroke-opacity=".6"/>
+  <text x="866" y="112" class="t">LastcallHub</text>
+  <text x="866" y="136" class="s">· markets with one rule each</text>
+  <text x="866" y="156" class="s">· every order waits orderDelay (5 s)</text>
+  <text x="866" y="176" class="s">· CPMM pool over YES/NO, 2% fee to LPs</text>
+  <text x="866" y="196" class="s">· resolve(): stop, refund late orders</text>
+  <text x="866" y="216" class="s">· emits MarketResolved as the receipt</text>
+  <text x="866" y="236" class="m">0x4814…A524</text>
+  <rect x="848" y="268" width="146" height="76" rx="12" class="box"/>
+  <text x="864" y="296" class="t">Gnosis CTF</text>
+  <text x="864" y="318" class="s">reportPayouts,</text>
+  <text x="864" y="334" class="s">redeemPositions</text>
+  <rect x="1006" y="268" width="146" height="76" rx="12" class="box"/>
+  <text x="1022" y="296" class="t">AutopilotMaker</text>
+  <text x="1022" y="318" class="s">seeds each</text>
+  <text x="1022" y="334" class="s">round, 200 tUSD</text>
+  <text x="848" y="404" class="s">Closes ~2 s after the answer (p50).</text>
+
+  <!-- arrows: answer -> resolver -> hub -->
+  <path d="M352 122 C 400 122, 400 140, 446 140" class="lo"/>
+  <text x="366" y="112" class="labo">log</text>
+  <path d="M752 150 C 800 150, 800 150, 846 150" class="lo"/>
+  <text x="764" y="140" class="labo">callback</text>
+  <text x="764" y="170" class="lab">resolve(outcome)</text>
+  <!-- hub -> resolver events -->
+  <path d="M846 205 C 800 205, 800 205, 754 205" class="l"/>
+  <text x="766" y="226" class="lab">MarketCreated,</text>
+  <text x="766" y="242" class="lab">MarketResolved</text>
+  <!-- autopilot -->
+  <path d="M352 140 C 400 160, 400 300, 446 300" class="l"/>
+  <path d="M752 318 C 860 380, 980 380, 1070 346" class="l"/>
+  <text x="790" y="356" class="lab">openRound</text>
+  <!-- hub -> ctf -->
+  <path d="M920 248 L 920 266" class="l"/>
+
+  <!-- clients -->
+  <rect x="24" y="448" width="1152" height="128" rx="16" fill="#151615" stroke="#232523"/>
+  <text x="48" y="478" class="h" fill="#ff5a1f">BUILT ON IT</text>
+  <g>
+    <rect x="48" y="494" width="262" height="62" rx="12" class="box"/>
+    <text x="66" y="520" class="t">Web app</text>
+    <text x="66" y="540" class="s">Race lab, Replay, Verify, Observatory</text>
+    <rect x="326" y="494" width="262" height="62" rx="12" class="box"/>
+    <text x="344" y="520" class="t">@lastcall/sdk</text>
+    <text x="344" y="540" class="s">viem client: trade, create, watch, verify</text>
+    <rect x="604" y="494" width="262" height="62" rx="12" class="box"/>
+    <text x="622" y="520" class="t">lastcall-mcp</text>
+    <text x="622" y="540" class="s">AI agents list, verify, open, trade</text>
+    <rect x="882" y="494" width="270" height="62" rx="12" class="box"/>
+    <text x="900" y="520" class="t">/embed/:id</text>
+    <text x="900" y="540" class="s">live market card for any site</text>
+  </g>
+  <path d="M1000 494 L 1000 430" class="l"/>
+  <text x="1010" y="470" class="lab">reads chain data only</text>
+</svg>

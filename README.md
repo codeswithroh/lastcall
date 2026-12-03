@@ -12,7 +12,8 @@
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/live_loops-40%2F40-4ade80?style=flat-square" alt="40 of 40 live loops"></a>
   <a href="JUDGE.md"><img src="https://img.shields.io/badge/median_close-2_s-ff5a1f?style=flat-square" alt="Median close 2 s"></a>
   <a href="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml"><img src="https://github.com/codeswithroh/lastcall/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-44_passing-4ade80?style=flat-square" alt="44 tests passing">
+  <img src="https://img.shields.io/badge/tests-65_passing-4ade80?style=flat-square" alt="65 tests passing">
+  <a href="packages/sdk"><img src="https://img.shields.io/badge/SDK_+_MCP-TypeScript-8b6cff?style=flat-square" alt="SDK and MCP server"></a>
   <img src="https://img.shields.io/badge/testnet-Base_·_Lasna_·_Unichain-3b7bff?style=flat-square" alt="Testnets">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a4a8a5?style=flat-square" alt="MIT license"></a>
 </p>
@@ -24,6 +25,7 @@
   <a href="#how-it-works">How it works</a> •
   <a href="#proof">Proof</a> •
   <a href="#try-it-in-two-minutes">Try it</a> •
+  <a href="#build-on-it">SDK & MCP</a> •
   <a href="#run-it-locally">Run locally</a> •
   <a href="#repository">Repository</a> •
   <a href="#license">License</a>
@@ -76,6 +78,10 @@ The usual fixes are worse in other ways:
 - **Portfolio.** CTF positions marked at the pool price, queued orders with a countdown and Settle, Sell, and one-click Redeem. Add `?address=0x…` to view any wallet read-only.
 - **Liquidity.** Add or remove liquidity on any market, see your pool share and the 2% fees it earned, and the YES price after every fill.
 - **Live activity.** Trades, queued, filled and refunded orders, and closes stream onto Overview and every market page. A market's page shows the late order that got refunded next to the close that beat it.
+- **Replay theater.** Any closed market plays back block by block on three lanes (Base, Lasna, Unichain), from chain data: the answer log, `react()`, the callback, and the sniper's order arriving and getting refunded. Play, 0.25×, scrub, and share a link to one moment.
+- **SDK.** [`@lastcall/sdk`](packages/sdk) wraps the hub in a typed viem client: list, quote, buy, sell, settle, redeem, open markets with `priceAbove(feed, 4000)` or `eventSeen(contract, "ProposalExecuted(uint256)")`, stream events, and `explainResolution(id)`.
+- **MCP server.** [`lastcall-mcp`](packages/mcp) lets an AI agent list markets, quote, and verify any close. With a testnet key it can also open markets and trade, capped per call.
+- **Embeds.** `/embed/:id` is a live market card for any page. Every market shows its snippet.
 - **A dashboard you can test with.** Race lab pushes a price feed across a market's line and times every leg live. Proof lists every benchmark round with links to all three transactions.
 
 ## Screens
@@ -101,9 +107,15 @@ The usual fixes are worse in other ways:
     <td width="50%"><img src="docs/screens/observatory.png" alt="Observatory"><br><b>Observatory.</b> 75 loops measured from chain data, network health, what the resolver listens to.</td>
     <td width="50%"><img src="docs/screens/portfolio.png" alt="Portfolio"><br><b>Portfolio.</b> The benchmark sniper's wallet: 20 closed rounds, 911 tUSD to redeem.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screens/replay.png" alt="Replay"><br><b>Replay.</b> Market #12 at +2.1 s: the answer on Base, <code>react()</code> on Lasna, the close on Unichain, and order #3 about to be refunded.</td>
+    <td width="50%"><img src="docs/screens/docs.png" alt="Docs"><br><b>Docs.</b> The close loop, SDK, MCP tools, rule format, embeds and every contract.</td>
+  </tr>
 </table>
 
 ## How it works
+
+<p align="center"><img src="docs/architecture.svg" alt="Architecture: Base Sepolia origin, Reactive Lasna resolver and Autopilot, Unichain Sepolia hub, CTF and maker, and the web app, SDK, MCP server and embeds built on top" width="100%"></p>
 
 ```mermaid
 sequenceDiagram
@@ -171,6 +183,44 @@ No install needed. You need a browser wallet with a little Base Sepolia ETH.
 3. Watch the three nodes light up: answer on Base, `react()` on Lasna, market closed on Unichain. Each leg links to its transaction.
 4. To trade, open any market. Your first order claims 1,000 tUSD from the faucet, and the ticket shows the 5 s delay before it fills.
 
+## Build on it
+
+**SDK** ([packages/sdk](packages/sdk)). Not on npm; install from GitHub:
+
+```bash
+pnpm add "github:codeswithroh/lastcall#main&path:/packages/sdk" viem
+```
+
+```ts
+import { createLastcall, priceAbove, TESTNET } from "@lastcall/sdk";
+
+const lc = createLastcall({ wallet });            // wallet is optional for reads
+const { id } = await lc.createMarket({
+  spec: priceAbove(TESTNET.base.chainlinkEthUsd, 4000),
+  deadline: new Date(Date.now() + 6 * 3600_000),
+  liquidity: 200,
+  orderDelay: 5,
+  question: "Will ETH/USD on Base Sepolia print above $4,000 in 6 hours?",
+});
+const r = await lc.buy(id, "YES", 10);           // queued for 5 s
+lc.watch((e) => console.log(e.type), { marketId: id });
+const check = await lc.explainResolution(12);     // { verdict: "verified", checks: [...] }
+```
+
+**MCP server** ([packages/mcp](packages/mcp)). Read-only by default:
+
+```bash
+claude mcp add lastcall -- bun /absolute/path/to/lastcall/packages/mcp/src/index.ts
+```
+
+Tools: `list_markets`, `get_market`, `quote`, `explain_resolution`. With `-e LASTCALL_PRIVATE_KEY=0x…` (testnet key) it adds `create_market`, `buy` and `settle_order`, each capped by `LASTCALL_MAX_TUSD`. Ask it "How did market 12 close? Check it against the chain."
+
+**Embed** any market:
+
+```html
+<iframe src="https://lastcall-pink.vercel.app/embed/92" width="380" height="200" style="border:0;border-radius:16px"></iframe>
+```
+
 ## Run it locally
 
 Requirements: [Foundry](https://book.getfoundry.sh), [Bun](https://bun.sh), and a testnet-only key funded with Base and Unichain Sepolia ETH.
@@ -181,7 +231,7 @@ cp .env.example .env                       # add PRIVATE_KEY
 ```
 
 ```bash
-cd contracts && forge test                 # 26 tests, incl. fuzzing
+cd contracts && forge test                 # 44 tests: unit, fuzz, invariants
 ```
 
 ```bash
@@ -194,6 +244,11 @@ cd bots && bun install && bun src/seed.ts && bun src/bench.ts 40   # live benchm
 
 ```bash
 cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard on :5173
+```
+
+```bash
+cd packages/sdk && bun install && bun test   # 14 tests, live reads + dry-run writes
+cd ../mcp && bun install && bun test         # 7 tests, real server over stdio
 ```
 
 ## Repository
@@ -210,12 +265,15 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 | [`contracts/test/Lastcall.t.sol`](contracts/test/Lastcall.t.sol) | 26 tests incl. fuzzing; replays the loop with a mock system contract |
 | [`contracts/test/Autopilot.t.sol`](contracts/test/Autopilot.t.sol) | 14 tests: the Autopilot loop end to end, caps, pause, callback gas |
 | [`contracts/test/HubInvariant.t.sol`](contracts/test/HubInvariant.t.sol) | Invariants over 25,600 random calls: hub stays solvent, each market resolves once, refunds never exceed deposits |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: forge test with submodules, gas snapshot, web build, Slither report |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: forge test with submodules, gas snapshot, web build, SDK and MCP tests, Slither report |
 | [`bots/src/bench.ts`](bots/src/bench.ts) | Live benchmark: fire answers, race a sniper, record every tx |
 | [`bots/src/judge.ts`](bots/src/judge.ts) | Generates JUDGE.md from chain data |
+| [`packages/sdk/`](packages/sdk) | `@lastcall/sdk`: typed viem client, spec builders, event stream, `explainResolution` |
+| [`packages/mcp/`](packages/mcp) | `lastcall-mcp`: MCP server for AI agents (stdio) |
 | [`web/`](web/) | Landing page and dashboard (Vite, React, viem). Reads chain data directly, no backend |
 | [`web/src/lib/verify.ts`](web/src/lib/verify.ts) | In-browser re-check of a closed market against Base, Lasna and Unichain |
 | [`web/src/lib/observatory.ts`](web/src/lib/observatory.ts) | Observatory data: resolver logs and balance history on Lasna, loop times from Base and Unichain |
+| [`web/src/lib/replay.ts`](web/src/lib/replay.ts) | Replay data: one close rebuilt from Base, Lasna and Unichain blocks and logs |
 | [`web/src/lib/activity.ts`](web/src/lib/activity.ts) | Activity feed: one shared poller over hub events in 999-block windows |
 
 ## Limits
@@ -225,6 +283,7 @@ cd web && bun install && bun scripts/sync.ts && bun run dev        # dashboard o
 - An answer that lands within 20 s after the deadline can still resolve YES if it reaches Reactive first. Trading has already stopped by then.
 - `topic1 = 0` means "any", so a rule can't filter on a literal zero topic.
 - Every event delivered to a reactive contract costs lREACT. On Dec 2 the resolver burned 24.7 lREACT a day: about two thirds went to the 10 s Cron, which runs for the last 20 minutes before each deadline (1,053 ticks that day, mostly for 2-hour Autopilot rounds), and the rest to Chainlink prints and the slow Cron. Autopilot rounds now last 12 hours, one at a time. The Observatory shows the live figure.
+- On Dec 3 the burn rose again, to about 25 lREACT a day from 05:00 UTC, with no deadline near and only ~5 Chainlink prints an hour. Lasna billed the resolver 0.0156 lREACT about 75 times an hour instead of ~9. The cause isn't visible through the public RPC yet.
 - The resolver never unsubscribes from a source once its markets close. Adding that needs a new resolver, and the hub accepts callbacks from one fixed resolver address, so it would also mean a new hub and new market ids.
 
 ## Built with
