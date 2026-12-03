@@ -1,0 +1,23 @@
+{
+  "name": "@lastcall/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Lastcall: AI agents list, quote, verify, open and trade prediction markets on Reactive Network testnets.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "lastcall-mcp": "./src/index.ts" },
+  "scripts": {
+    "start": "bun src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@lastcall/sdk": "file:../sdk",
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "viem": "^2",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.9.3"
+  }
+}

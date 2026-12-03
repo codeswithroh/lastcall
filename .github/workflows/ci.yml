@@ -44,6 +44,35 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
 
+  packages:
+    name: SDK and MCP (typecheck, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - name: SDK
+        working-directory: packages/sdk
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run build
+          bun test test/spec.test.ts
+      - name: SDK live reads (public testnet RPCs, non-blocking)
+        working-directory: packages/sdk
+        continue-on-error: true
+        run: bun test test/live.test.ts
+      - name: MCP
+        working-directory: packages/mcp
+        run: |
+          bun install
+          bun run typecheck
+      - name: MCP tools over stdio (public testnet RPCs, non-blocking)
+        working-directory: packages/mcp
+        continue-on-error: true
+        run: bun test
+
   slither:
     name: Static analysis (Slither, report only)
     runs-on: ubuntu-latest
